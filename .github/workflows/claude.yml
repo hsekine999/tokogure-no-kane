@@ -1,0 +1,40 @@
+# オーナーがコメントに @claude と書くと、Claudeが返信する。
+# リポジトリのSecretsに ANTHROPIC_API_KEY を登録するまでは何もしない(登録後はAPI料金がかかる)。
+name: Claude
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}-${{ contains(github.event.comment.body, '@claude') && 'mention' || github.run_id }}
+
+jobs:
+  claude:
+    # 公開リポジトリなので、起動できるのはオーナーだけにする
+    if: contains(github.event.comment.body, '@claude') && github.event.comment.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - id: key
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::ANTHROPIC_API_KEY が未登録のため、何もせず終了します"; fi
+      - if: steps.key.outputs.ready == 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - if: steps.key.outputs.ready == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --max-turns 20
+            --append-system-prompt "AGENTS.md のルールに従い、日本語で返信する。コードの変更は明示的に頼まれたときだけ行い、マージはしない。"
