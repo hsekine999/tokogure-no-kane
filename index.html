@@ -40,6 +40,12 @@ h1,h2,.who,.k{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho
 #cards button.danger{background:var(--red);border-color:#ffe2d2}#cards button.danger .k{color:#fff}
 #sub{position:absolute;right:12px;bottom:112px;display:flex;gap:8px;pointer-events:auto}
 #sub button{height:44px;padding:0 14px;border-radius:6px;border:1px solid #fbeedb55;background:var(--pane);font-size:14px}
+/* 縦画面だけの敵選択 */
+#foes{display:none;position:absolute;left:0;right:0;bottom:166px;gap:6px;padding:0 6px;pointer-events:auto}
+#foes button{flex:1;min-height:52px;padding:6px 8px;border:2px solid #6b8583;border-radius:8px;background:var(--pane);font-size:14px;line-height:1.3;text-align:left}
+#foes button.on{border-color:var(--red);background:#4a2a2b}#foes button.off{opacity:.35}
+#foes span{display:block}#foes .bar{margin-top:4px}#foes .bar i{background:var(--red)}
+@media(orientation:portrait){#foes{display:flex}}
 /* 会話 */
 #talk{position:absolute;inset:0;z-index:8;cursor:pointer}
 #talk canvas{position:absolute;bottom:128px;width:min(46vh,300px,56vw);aspect-ratio:200/240}
@@ -56,7 +62,7 @@ h1,h2,.who,.k{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho
 #menu .opts button:first-child{background:var(--red);border-color:var(--red);color:#fff}
 #menu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0;max-width:680px;font-size:15px}#menu dt{font-weight:700;color:var(--peach)}#menu dd{margin:0}
 @media(max-width:760px){#toast{top:128px}}
-@media(max-width:560px){#cards{gap:5px;padding:6px 6px 10px}#cards button{padding:7px 6px}#cards button strong{font-size:14px}#cards .k{display:none}#touch button{width:60px;height:60px}}
+@media(max-width:560px){#cards{gap:5px;padding:6px 6px 10px}#cards button{padding:7px 4px}#cards small{letter-spacing:-.06em}#cards button strong{font-size:14px}#cards .k{display:none}#touch button{width:60px;height:60px}}
 @media(max-height:430px){#cards button{min-height:70px;padding:5px 10px}#sub{bottom:auto;top:62px}#toast{top:112px}#box{min-height:104px;padding-block:8px 10px}#talk canvas{bottom:98px;width:44vh}#menu{gap:6px}#menu h1{font-size:44px}#menu dl{font-size:14px;gap:2px 14px}}
 </style></head><body>
 <div id="stage">
@@ -67,6 +73,7 @@ h1,h2,.who,.k{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho
   <div id="bat" hidden>
     <div id="resw"><p><span>共鳴</span><span id="hits"></span><b id="resn">0</b></p><div class="bar"><i id="resb"></i></div><div id="time"></div></div>
     <div id="sub"><button id="bpot"></button><button id="bend">ターン終了</button></div>
+    <div id="foes" role="group" aria-label="攻撃する敵"></div>
     <div id="cards"></div>
   </div>
   <div id="tools"><button id="bhelp">操作</button><button id="bmute" aria-pressed="false">音 あり</button></div>
