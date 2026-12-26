@@ -129,26 +129,42 @@ function fig(g, c, p, t, wind = 0) {
 
 // ---- ドット絵（試作） ----
 // 1コマ w×h、足元の基準点 (ox, oy)、頭から足まで tall ドット。anim は姿勢名ごとのコマ番号。
-// 「代用」の姿勢は専用のコマがまだない。素材が届いたら番号を差し替える。
+// 技の溜めは 'wind:技の姿勢名'。当たりは技の姿勢に入った瞬間に出るので、溜めの最後までに振りかぶりを終える。
 // reach は技を出すときに敵から離れる距離（槍の長さに合わせる）。stride は探索で走り1周に進む距離。
+const PARTY = { idle: [0, 1, 2, 3], ready: [4, 5, 6, 7], run: [8, 9, 10, 11, 12, 13], jump: [14], guard: [15], hurt: [16], down: [17], win: [18, 19], cast: [20, 21] };
+const ENEMY = { ready: [0, 1, 2, 3], walk: [0, 1, 2, 3], wind: [4, 5], slash: [6, 7], hurt: [8] };
 const SPRITES = {
   isel: { src: 'assets/sprites/isel.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, stride: 120,
-    reach: { thrust: 120, rise: 76, slash: 92 },
-    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], wind: [13], thrust: [14],
-      ready: [15], cast: [12], rise: [11], slash: [15], guard: [13], hurt: [13], jump: [6], fall: [5], win: [10] } }, // ready以降は代用。down は専用のコマが届くまで従来の絵で描く
+    reach: { thrust: 120, rise: 104, slash: 108 },
+    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [12], ready: [16, 17, 18, 19],
+      wind: [13], 'wind:thrust': [13], thrust: [14, 14, 15], 'wind:rise': [20], rise: [21, 22], 'wind:slash': [23, 24], slash: [25],
+      guard: [26], hurt: [27], down: [28], jump: [29], fall: [30], win: [31, 32] } },
+  // 以下は素材の到着待ち。画像を置けばそのまま使われ、ない間は従来の絵で描く
+  gald: { src: 'assets/sprites/gald.png', w: 176, h: 128, cols: 4, ox: 64, oy: 112, tall: 64,
+    anim: { ...PARTY, 'wind:slash': [22, 23], slash: [24, 25], 'wind:rise': [26, 27], rise: [28, 29], thrust: [30, 31] } },
+  nephi: { src: 'assets/sprites/nephi.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64,
+    anim: { ...PARTY, 'wind:thrust': [22], thrust: [23, 24, 25], 'wind:rise': [26], rise: [27, 28, 29], 'wind:slash': [30], slash: [31, 32, 33] } },
+  ort: { src: 'assets/sprites/ort.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64,
+    anim: { ...PARTY, 'wind:cast': [22, 23] } },
+  armor: { src: 'assets/sprites/armor.png', w: 160, h: 112, cols: 4, ox: 64, oy: 104, tall: 64, anim: { ...ENEMY, hurt: [8], walk: [9, 10, 11, 12, 13, 14] }, fps: { walk: 7 } },
+  wraith: { src: 'assets/sprites/wraith.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, anim: ENEMY },
+  crow: { src: 'assets/sprites/crow.png', w: 96, h: 96, cols: 4, ox: 48, oy: 72, tall: 64, anim: ENEMY, fps: { ready: 9, walk: 9 } },
+  priest: { src: 'assets/sprites/priest.png', w: 224, h: 208, cols: 4, ox: 112, oy: 192, tall: 64, anim: ENEMY },
 };
 let pixel = false;
-function loadSprites() { return Promise.all(Object.values(SPRITES).map(s => { if (!s.img) { s.img = new Image(); s.img.src = s.src; } return s.img.decode().catch(e => { s.img = null; throw e; }); })); }
+// 1枚でも読めれば使う。読めなかったものは従来の絵で描く
+function loadSprites() { return Promise.any(Object.values(SPRITES).map(s => { if (!s.img) { s.img = new Image(); s.img.src = s.src; } return s.img.decode().catch(e => { s.img = null; throw e; }); })); }
 const spriteOf = id => { const s = pixel && SPRITES[id]; return s && s.img && s.img.complete && s.img.naturalWidth ? s : null; };
 // 人物を描く。ドット絵があればそれを、なければ従来の絵を使う。k は 0〜1 の進み具合（省略時は時刻で繰り返す）
-function actor(g, id, pose, cur, t, wind = 0, k) {
-  const s = spriteOf(id); if (!s || !s.anim[pose]) return fig(g, CH[id], cur, t, wind);
-  const a = s.anim[pose], i = a[k == null ? Math.floor(t * (pose === 'run' ? 14 : 3)) % a.length : Math.min(a.length - 1, Math.floor(k * a.length))];
+function actor(g, id, pose, cur, t, wind = 0, k) { if (!sprite(g, id, pose, t, k)) fig(g, CH[id], cur, t, wind); }
+function sprite(g, id, pose, t, k) {
+  const s = spriteOf(id); if (!s || !s.anim[pose]) return false;
+  const a = s.anim[pose], i = a[k == null ? Math.floor(t * (pose === 'run' ? 14 : s.fps?.[pose] ?? 3)) % a.length : Math.min(a.length - 1, Math.floor(k * a.length))];
   // ドットの大きさがそろうよう、画面の画素に対して整数倍で描く
   const m = g.getTransform(), n = Math.max(1, Math.round(Math.abs(m.d) * 100 / s.tall)), dir = m.a < 0 ? -1 : 1;
   g.save(); g.imageSmoothingEnabled = false;
   g.setTransform(dir * n, 0, 0, n, Math.round(m.e), Math.round(m.f));
-  g.drawImage(s.img, i % s.cols * s.w, Math.floor(i / s.cols) * s.h, s.w, s.h, -s.ox, -s.oy, s.w, s.h); g.restore();
+  g.drawImage(s.img, i % s.cols * s.w, Math.floor(i / s.cols) * s.h, s.w, s.h, -s.ox, -s.oy, s.w, s.h); g.restore(); return true;
 }
 
 // 光はあらかじめ描いた円を加算合成する
@@ -182,11 +198,12 @@ function crow(g, t) {
   g.restore();
 }
 // ボス: 割れた鐘を頭に戴く司祭
-function priest(g, t, k = 0) {
+function priest(g, t, k = 0, pose, step) {
   const s = Math.sin(t * 1.4) * 5, y = -12 + Math.sin(t * 1.1) * 6;
   g.save(); g.translate(0, y);
   glow(g, 0, -120, 150, '#e06a4a', .35);
   for (let i = 0; i < 7; i++) { const a = t * .4 + i * TAU / 7, x = Math.cos(a) * 96, yy = -120 + Math.sin(a) * 26; if (Math.sin(a) < 0) candle(g, x, yy, t + i); }
+  if (!pose || !sprite(g, 'priest', pose, t, step)) {
   path(g, [[-20, -170], [-78, -110, -72 + s, -4], [-58 + s, 8], [-46, -6], [-32 + s, 14], [-16, -4], [0 + s, 14], [18, -4], [34 + s, 12], [46, -4], [62 + s, 4], [76, -110, 22, -170]], '#7d2a33', OUT, 3);
   path(g, [[-20, -170], [-78, -110, -72 + s, -4], [-58 + s, 8], [-46, -6], [-32 + s, 14], [-40, -90, -8, -168]], '#4f1a26', null);
   path(g, [[-8, -160], [-14, -70, -10 + s, 4], [18 + s, 4], [18, -70, 14, -160]], '#e9dcc0', OUT, 2); g.strokeStyle = '#c08a34'; g.lineWidth = 3;
@@ -198,7 +215,7 @@ function priest(g, t, k = 0) {
   path(g, [[-14, -62], [-26, -52, -27, -20], [-30, 0, -44, 10], [-18, 4], [-14, -20, -4, -65]], '#7c5527', null); path(g, [[14, -58], [22, -44, 21, -20], [16, -20], [16, -44, 10, -60]], '#ebc988', null);
   g.strokeStyle = '#6b4620'; g.lineWidth = 2; g.beginPath(); g.moveTo(-27, -18); g.quadraticCurveTo(0, -26, 27, -18); g.stroke();
   g.strokeStyle = '#24140c'; g.lineWidth = 3; g.beginPath(); [[8, 4], [3, -10], [10, -22], [2, -36], [6, -46]].forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke();
-  g.restore();
+  g.restore(); }
   for (let i = 0; i < 7; i++) { const a = t * .4 + i * TAU / 7, x = Math.cos(a) * 96, yy = -120 + Math.sin(a) * 26; if (Math.sin(a) >= 0) candle(g, x, yy, t + i); }
   g.restore();
 }

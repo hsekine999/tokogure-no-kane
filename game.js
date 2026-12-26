@@ -129,13 +129,13 @@ function press(i) {
   if (b.res >= 100 && canFin(p)) { b.fin = { p, q: 1 }; return; }
   if (p.ap <= 0) return; if (p.busy) { p.buf = 1; return; } attack(b, p);
 }
-const reach = (id, pose) => spriteOf(id)?.reach[pose] ?? 56;
+const reach = (id, pose) => spriteOf(id)?.reach?.[pose] ?? 56;
 async function attack(b, p) {
   p.busy = 1; p.acted = 1;
   do {
     p.buf = 0; const m = MOVES[p.id][p.n++]; p.ap--; let e = target(); if (!e) break;
     if (!m.cast) { const tx = e.x + (e.f.big ? 36 : 0) + reach(p.id, m.pose) + b.pcs.indexOf(p) * 7; if (Math.abs(p.x - tx) > 12) { p.pose = 'run'; await tween(p, { x: tx }, p.id === 'gald' ? .24 : .15); } } else tween(p, { x: p.hx - 30 }, .15);
-    p.pose = m.cast ? 'ready' : 'wind'; await wait(m.wind); p.pose = m.pose; se(m.cast ? 'magic' : 'swing');
+    p.pose = m.cast ? 'ready' : 'wind'; p.move = m.pose; p.span = m.wind; await wait(m.wind); p.pose = m.pose; p.span = m.hits * m.gap + .09; se(m.cast ? 'magic' : 'swing');
     if (m.hop) p.y = Math.max(m.hop, e.f.big ? 0 : e.y * .8);
     if (!m.cast) fx.push({ k: 'arc', x: p.x - reach(p.id, m.pose) + 22, y: p.y + 48, z: p.z, up: m.up > 0, l: .2, m: .2, c: p.id === 'nephi' ? '#ffe48a' : p.id === 'gald' ? '#ffb7a0' : '#d8fff4', r: p.id === 'gald' ? 84 : 62 });
     for (let i = 0; i < m.hits; i++) { e = target(); if (!e) break; if (m.cast) fx.push({ k: m.name === '星屑' ? 'star' : 'circ', e, l: .3, m: .3, c: '#9fd8ff' }); strike(b, p, e, m); await wait(m.gap); }
@@ -202,7 +202,7 @@ function battleStep(dt) {
 }
 
 // ---- 描画 ----
-const foeDraw = (id, t, cur, k) => id === 'wraith' ? wraith(g, t, k) : id === 'crow' ? crow(g, t) : id === 'priest' ? priest(g, t, k) : fig(g, CH.armor, cur, t);
+const foeDraw = (id, t, cur, k, pose, step) => id === 'priest' ? priest(g, t, k, pose, step) : sprite(g, id, pose, t, step) || (id === 'wraith' ? wraith(g, t, k) : id === 'crow' ? crow(g, t) : fig(g, CH.armor, cur, t));
 function shadow(x, y, r) { g.fillStyle = 'rgba(6,14,16,.45)'; g.beginPath(); g.ellipse(x, y, r, r * .2, 0, 0, TAU); g.fill(); }
 function drawField(dt) {
   const f = F, tx = clamp(f.x - VW * .42 + f.face * 40, -120, MAP.end + 60 - VW), ty = f.y - VH * (VH > VW ? .56 : .66); f.cx = lerp(f.cx, tx, 1 - Math.exp(-dt * 5)); f.cy = lerp(f.cy, ty, 1 - Math.exp(-dt * 5)); const cx = f.cx, cy = f.cy;
@@ -214,8 +214,8 @@ function drawField(dt) {
   MAP.saves.forEach(s => { if (!vis(s.x, 0)) return; glow(g, s.x, s.y - 34, 90 + Math.sin(T * 8) * 6, '#ff9a5a', .8); path(g, [[s.x - 20, s.y - 26], [s.x - 12, s.y - 10], [s.x - 5, s.y], [s.x + 5, s.y], [s.x + 12, s.y - 10], [s.x + 20, s.y - 26]], '#4d3a30'); for (let i = -1; i < 2; i++) { const h = 24 + Math.sin(T * 11 + i * 2) * 6 - Math.abs(i) * 8; path(g, [[s.x + i * 8 - 7, s.y - 26], [s.x + i * 8 - 6, s.y - 26 - h * .6, s.x + i * 8 + 1, s.y - 28 - h], [s.x + i * 8 + 8, s.y - 26 - h * .5, s.x + i * 8 + 7, s.y - 26]], i ? '#e8653c' : '#ffd58a', null); } });
   MAP.chests.forEach((c, i) => { if (!vis(c.x, 0)) return; const o = save.chests.includes(i); if (!o) glow(g, c.x, c.y - 14, 44, '#ffd58a', .5); path(g, [[c.x - 19, c.y], [c.x - 19, c.y - 18], [c.x + 19, c.y - 18], [c.x + 19, c.y]], '#7a4a2f'); path(g, o ? [[c.x - 19, c.y - 18], [c.x - 22, c.y - 34], [c.x + 16, c.y - 34], [c.x + 19, c.y - 18]] : [[c.x - 19, c.y - 18], [c.x - 19, c.y - 31, c.x, c.y - 31], [c.x + 19, c.y - 31, c.x + 19, c.y - 18]], o ? '#3a2318' : '#93603c'); g.fillStyle = '#e2b95a'; g.fillRect(c.x - 4, c.y - 21, 8, 9); });
   for (const e of MAP.events) if (e.id !== 'boss' && !save.events.includes(e.id) && vis(e.x, 0)) { const y = e.x > 3560 ? -420 : 0; glow(g, e.x + 70, y - 60 + Math.sin(T * 2) * 8, 70, '#8fe3d6', .8); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(e.x + 70, y - 60 + Math.sin(T * 2) * 8, 7, 0, TAU); g.fill(); }
-  for (const e of f.foes) if (vis(e.x, 0)) { shadow(e.x, e.y + 2, 24); g.save(); g.translate(e.x + (e.stun > 0 ? Math.sin(T * 50) * 1.5 : 0), e.y - (e.k === 'crow' ? 34 : 0)); g.scale(e.face * .85, .85); foeDraw(e.k || 'wraith', e.stun > 0 ? 1 : e.t, e.cur, 0); g.restore(); if (e.stun > 0) { g.strokeStyle = '#9fd8ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.x, e.y - 90, 20, 6, 0, T * 6, T * 6 + 4.6); g.stroke(); } }
-  if (f.ghost) { g.save(); g.translate(f.x + 74, f.y); g.scale(-.8, .8); g.globalAlpha = .88; fig(g, CH[f.ghost], POSE.idle, T); g.restore(); glow(g, f.x + 74, f.y - 40, 90, '#8fe3d6', .35); }
+  for (const e of f.foes) if (vis(e.x, 0)) { shadow(e.x, e.y + 2, 24); g.save(); g.translate(e.x + (e.stun > 0 ? Math.sin(T * 50) * 1.5 : 0), e.y - (e.k === 'crow' ? 34 : 0)); g.scale(e.face * .85, .85); foeDraw(e.k || 'wraith', e.stun > 0 ? 1 : e.t, e.cur, 0, e.stun > 0 ? 'hurt' : 'walk'); g.restore(); if (e.stun > 0) { g.strokeStyle = '#9fd8ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.x, e.y - 90, 20, 6, 0, T * 6, T * 6 + 4.6); g.stroke(); } }
+  if (f.ghost) { g.save(); g.translate(f.x + 74, f.y); g.scale(-.8, .8); g.globalAlpha = .88; actor(g, f.ghost, 'idle', POSE.idle, T); g.restore(); glow(g, f.x + 74, f.y - 40, 90, '#8fe3d6', .35); }
   if (f.gnd) shadow(f.x, f.y + 2, 20); if (f.inv <= 0 || Math.sin(T * 40) > -.4) { g.save(); g.translate(f.x, f.y + 1); g.scale(f.face * .8, .8); const s = spriteOf('isel'), v = Math.abs(f.vx), pose = !f.gnd ? (f.vy < 0 ? 'jump' : 'fall') : f.cast > 0 ? 'bell' : v > 40 ? 'run' : 'idle'; actor(g, 'isel', pose, f.cur, T, v / 290, pose === 'bell' ? 1 - f.cast / .3 : pose === 'run' && s ? f.ph / .042 / s.stride % 1 : undefined); g.restore(); }
   if (f.ring) { const a = 1 - f.ring.r / 215; g.strokeStyle = `rgba(255,232,180,${a})`; g.lineWidth = 6 * a + 1; for (const q of [1, .82, .6]) { g.beginPath(); g.arc(f.ring.x, f.ring.y, f.ring.r * q, 0, TAU); g.stroke(); } }
   drawParts(); g.restore();
@@ -235,8 +235,8 @@ function drawBattle() {
   g.save(); g.translate(VW / 2, gy); g.scale(z, z); g.save(); g.scale(-1, 1); if (fin && !b.fin.cut) finBack(b);
   const L = [...b.pcs.map(p => ({ z: p.z, p })), ...b.foes.map(e => ({ z: e.z, e }))].sort((a, c) => a.z - c.z);
   for (const { p, e } of L) {
-    if (p) { shadow(p.x, p.z, 26); g.save(); g.translate(p.x, p.z - p.y); g.scale(-1.12, 1.12); actor(g, p.id, p.hp <= 0 ? 'down' : p.pose, p.cur, T + p.z, p.pose === 'run' ? 1 : 0); g.restore(); if (p.flash > 0) glow(g, p.x, p.z - p.y - 50, 70, '#ffb7a0', .8); }
-    else { const a = e.dead ? clamp(1 - (T - e.dead) / .7, 0, 1) : 1; if (!a) continue; g.globalAlpha = a; shadow(e.x, e.z, e.f.big ? 84 : 28); g.save(); g.translate(e.x + rnd(e.shk || 0, -(e.shk || 0)), e.z - e.y - (e.dead ? (1 - a) * 30 : 0)); g.scale(e.f.big ? 1.12 : 1.15, e.f.big ? 1.12 : 1.15); if (!e.f.big && e.pose === 'hurt') g.rotate(-.2); foeDraw(e.id, e.t, e.cur, e.k); g.restore(); if (e.flash > 0) glow(g, e.x, e.z - e.y - (e.f.big ? 110 : 44), e.f.big ? 150 : 80, '#ffffff', .8); g.globalAlpha = 1; }
+    if (p) { shadow(p.x, p.z, 26); g.save(); g.translate(p.x, p.z - p.y); g.scale(-1.12, 1.12); if (p.seen !== p.pose) { p.seen = p.pose; p.since = T; } const s = spriteOf(p.id), chant = p.pose === 'ready' && p.busy && p.move === 'cast', wound = (p.pose === 'wind' || chant) && s?.anim['wind:' + p.move] ? 'wind:' + p.move : p.pose, once = p.pose === 'win' ? .5 : p.busy && !b.fin && (chant || /wind|thrust|rise|slash|cast/.test(p.pose)) ? p.span : 0; actor(g, p.id, p.hp <= 0 ? 'down' : wound, p.cur, T + p.z, p.pose === 'run' ? 1 : 0, once ? clamp((T - p.since) / once, 0, 1) : undefined); g.restore(); if (p.flash > 0) glow(g, p.x, p.z - p.y - 50, 70, '#ffb7a0', .8); }
+    else { const a = e.dead ? clamp(1 - (T - e.dead) / .7, 0, 1) : 1; if (!a) continue; g.globalAlpha = a; shadow(e.x, e.z, e.f.big ? 84 : 28); g.save(); g.translate(e.x + rnd(e.shk || 0, -(e.shk || 0)), e.z - e.y - (e.dead ? (1 - a) * 30 : 0)); g.scale(e.f.big ? 1.12 : 1.15, e.f.big ? 1.12 : 1.15); if (!e.f.big && e.pose === 'hurt') g.rotate(-.2); foeDraw(e.id, e.t, e.cur, e.k, e.pose, e.pose === 'wind' && b.atk ? clamp((T - b.atk.t0) / b.atk.dur, 0, 1) : e.pose === 'slash' && b.atk ? clamp((T - b.atk.t0 - b.atk.dur) / .25, 0, 1) : undefined); g.restore(); if (e.flash > 0) glow(g, e.x, e.z - e.y - (e.f.big ? 110 : 44), e.f.big ? 150 : 80, '#ffffff', .8); g.globalAlpha = 1; }
   }
   for (const f of fx) { const a = f.l / f.m; if (f.k === 'arc') { g.save(); g.translate(f.x, f.z - f.y); g.globalAlpha = a; const s = f.up ? .5 : 3.6, k = 1 - a; g.beginPath(); g.arc(0, 0, f.r, s + 1 + k, s + 3.1 + k); g.arc(-10, f.up ? 6 : -6, f.r * .8, s + 3.1 + k, s + 1 + k, true); g.fillStyle = f.c; g.fill(); g.restore(); } else { const x = f.e.x, y = f.e.z - f.e.y - (f.e.f.big ? 110 : 40); if (f.k === 'star') { g.strokeStyle = f.c; g.lineWidth = 7 * a; g.beginPath(); g.moveTo(x + 150 * (1 - a) + 30, y - 260); g.lineTo(x, y); g.stroke(); glow(g, x, y, 80, f.c, a); } else { g.strokeStyle = f.c; g.lineWidth = 3; g.globalAlpha = a; g.beginPath(); g.ellipse(x, y + 44, 74, 20, 0, 0, TAU); g.ellipse(x, y + 44, 54, 14, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; glow(g, x, y + 20, 100, f.c, a * .8); } } }
   drawParts(); if (fin && !b.fin.cut) finFront(b);
