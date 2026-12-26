@@ -252,7 +252,15 @@ function owl(g, t, k = 0) {
 
 // ---- 背景と小物と顔の画像 ----
 // 画像を置いたら WORLD に名前を足す。ないものは手続き描画のまま。大きさの約束はIssueの依頼書を参照。
-const WORLD = [];
+const WORLD = [
+  'faces/gald', 'faces/isel', 'faces/nephi', 'faces/ort',
+  'faces/priest', 'world/bell-big', 'world/bell', 'world/brazier',
+  'world/chest', 'world/column-tower', 'world/column', 'world/gate',
+  'world/ground-top-tower', 'world/ground-top', 'world/ground-tower', 'world/ground',
+  'world/ledge-tower', 'world/ledge', 'world/soul', 'bg/dawn-cloud',
+  'bg/dawn-far', 'bg/dawn-mid', 'bg/dusk-cloud', 'bg/dusk-far',
+  'bg/dusk-mid', 'bg/tower-cloud', 'bg/tower-far', 'bg/tower-mid',
+];
 const EMO = ['calm', 'smile', 'sad', 'angry', 'shock'], worldImg = {};
 function loadWorld() { for (const n of WORLD) if (!worldImg[n]) { const i = worldImg[n] = new Image(); i.src = 'assets/' + n + '.png'; } }
 const pic = n => { const i = pixel && worldImg[n]; return i && i.complete && i.naturalWidth ? i : null; };
@@ -353,13 +361,16 @@ function gothic(g, x, y, w, h, col, lit) { // 尖塔
   if (lit) { g.fillStyle = lit; for (let i = 0; i < Math.floor(h / 60); i++) { const a = x + w / 2, b = y - h + 18 + i * 52; g.beginPath(); g.moveTo(a - 4, b + 22); g.lineTo(a - 4, b + 7); g.quadraticCurveTo(a, b, a, b - 2); g.quadraticCurveTo(a, b, a + 4, b + 7); g.lineTo(a + 4, b + 22); g.fill(); } }
 }
 function backdrop(g, W, H, cx, cy, t, dawn = 0) {
-  const hz = H * .68 - cy * (theme === 'tower' ? .06 : .12), name = dawn ? 'dawn' : theme, C = THEME[name]; sky(g, W, H, hz + 40, dawn);
+  const name = dawn ? 'dawn' : theme, C = THEME[name];
+  const pc = pic(`bg/${name}-cloud`), pf = pic(`bg/${name}-far`), pm = pic(`bg/${name}-mid`);
+  // 縦長の画面でも尖塔と月が地面に隠れないようにする。
+  const lift = pf ? 24 + Math.max(0, H - W) * .25 : 0;
+  const hz = H * .68 - lift - cy * (theme === 'tower' ? .06 : .12); sky(g, W, H, hz + 40, dawn);
   if (name === 'tower') for (let i = 0; i < 90; i++) { const x = (i * 173.3 - cx * .015 % W + W * 2) % W, y = i * 71.9 % (hz * .85); g.fillStyle = `rgba(255,250,225,${.35 + .45 * Math.abs(Math.sin(t * .8 + i))})`; g.fillRect(x, y, i % 9 ? 2 : 3.4, i % 9 ? 2 : 3.4); }
   const sx = W * .62 - cx * .02, sy = hz - (dawn ? H * .32 : 24); glow(g, sx, sy, 300, C.sun, .75); g.fillStyle = C.disc; g.beginPath(); g.arc(sx, sy, 74, 0, TAU); g.fill();
-  const pc = pic(`bg/${name}-cloud`), pf = pic(`bg/${name}-far`), pm = pic(`bg/${name}-mid`);
   if (pc) band(g, pc, cx * .04 + t * 4, hz - 60, 1); else tile(g, layer('cloud' + name, 1500, 300, (q, r) => { for (let i = 0; i < 26; i++) { const x = r() * 1500, y = 20 + r() * 250, w = 90 + r() * 240; q.fillStyle = C.cloud[y < 130 ? 0 : 1]; for (const o of [-1500, 0, 1500]) { q.beginPath(); q.ellipse(x + o, y, w, 5 + r() * 9, 0, 0, TAU); q.fill(); } } }), cx * .04 + t * 4, hz - 300, W);
   if (pf) band(g, pf, cx * .12, hz + 60); else tile(g, layer('far' + name, 1700, 900, (q, r) => { const c = C.far; for (let i = 0; i < 22; i++) gothic(q, 20 + r() * 1620, 420, 16 + r() * 24, 40 + r() * 150, c); gothic(q, 760, 420, 70, 230, c); gothic(q, 720, 420, 34, 170, c); gothic(q, 836, 420, 34, 170, c); q.fillStyle = c; q.fillRect(0, 400, 1700, 500); }), cx * .12, hz - 370, W);
-  if (pm) band(g, pm, cx * .3, hz + 170 - cy * .1); else tile(g, layer('mid' + name, 1900, 1100, (q, r) => {
+  if (pm) band(g, pm, cx * .3, hz + 138 - cy * .04); else tile(g, layer('mid' + name, 1900, 1100, (q, r) => {
     const c = C.mid, l = C.lit; for (let i = 0; i < 8; i++) gothic(q, 60 + i * 230 + r() * 90, 420, 34 + r() * 26, 70 + r() * 190, c, l);
     q.fillStyle = c; for (let i = 0; i < 10; i++) { const x = i * 190; q.beginPath(); q.moveTo(x, 1100); q.lineTo(x, 340); q.lineTo(x + 190, 340); q.lineTo(x + 190, 1100); q.lineTo(x + 160, 1100); q.lineTo(x + 160, 440); q.quadraticCurveTo(x + 150, 385, x + 95, 360); q.quadraticCurveTo(x + 40, 385, x + 30, 440); q.lineTo(x + 30, 1100); q.fill(); } q.fillRect(0, 520, 1900, 600);
   }), cx * .3, hz - 330 - cy * .1, W);
