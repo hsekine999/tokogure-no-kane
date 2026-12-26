@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>常暮れの鐘</title>
+<meta name="claude:search" content="夕暮れの廃聖堂を探索する横スクロール2DアクションRPG。鐘の音で足場を出し、死者の魂を仲間にし、4人を4つのボタンに割り当てた連携コンボと決め技で戦う。ヴァルキリープロファイル風のゲーム。Side-scrolling fantasy RPG with timed combo battles, playable by keyboard, touch or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#10272c;--pane:#10272cee;--ink:#fbeedb;--peach:#f0b98c;--red:#d9513c;--gold:#f2c767}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif}
+#stage{position:relative;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,.who,.k{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif}
+/* 探索 */
+#hud{position:absolute;left:16px;top:12px;display:grid;gap:3px;font-size:14px;line-height:1.3;text-shadow:0 1px 3px #0a1a1d,0 0 8px #0a1a1d;pointer-events:none}
+#hud div{display:grid;grid-template-columns:4.2em 88px auto;gap:8px;align-items:center}
+.bar{height:7px;background:#0a1a1dcc;border:1px solid #0a1a1d;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--peach)}
+#tools{position:absolute;right:12px;top:10px;display:flex;gap:8px;z-index:6}
+#tools button{min-width:44px;height:44px;padding:0 12px;border:1px solid #fbeedb55;background:var(--pane);border-radius:6px;font-size:14px}
+#toast{position:absolute;top:64px;left:50%;transform:translateX(-50%);max-width:92%;width:max-content;padding:8px 18px;background:var(--pane);border-block:1px solid var(--peach);text-align:center;font-size:15px;z-index:4;pointer-events:none}
+#touch{position:absolute;inset:auto 0 0;padding:0 14px 18px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#touch div{display:flex;gap:10px}
+#touch button{pointer-events:auto;width:66px;height:66px;border-radius:50%;border:2px solid #fbeedb77;background:#10272cbb;font-weight:700;font-size:15px;padding:0}
+#touch button.on{background:var(--red)}
+/* 戦闘 */
+#bat{position:absolute;inset:0;pointer-events:none}
+#resw{position:absolute;top:14px;left:16px;width:min(46%,340px)}
+#resw p{margin:0 0 4px;display:flex;justify-content:space-between;align-items:baseline;font-size:14px;text-shadow:0 1px 4px #0a1a1d}
+#resw b{font:800 26px/1 "Shippori Mincho B1",serif}
+#resw .bar{height:12px}#resw .bar i{background:var(--gold)}#time{height:3px;margin-top:3px;background:var(--red);width:0}
+#cards{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 12px 12px;max-width:900px;margin:auto;pointer-events:auto}
+#cards button{flex:1;position:relative;min-height:88px;padding:8px 10px;text-align:left;border:2px solid #6b8583;border-radius:8px;background:var(--pane);line-height:1.3}
+#cards button .k{position:absolute;right:9px;top:3px;font-size:22px;font-weight:800;color:var(--peach)}
+#cards button strong{display:block;font-size:16px}#cards small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cards .bar{margin:4px 0}
+#cards button.off{opacity:.5}#cards button.fin{background:var(--gold);color:#2a1a0c;border-color:#fff4d8}#cards button.fin .k{color:#8c2f1f}
+#cards button.danger{background:var(--red);border-color:#ffe2d2}#cards button.danger .k{color:#fff}
+#sub{position:absolute;right:12px;bottom:112px;display:flex;gap:8px;pointer-events:auto}
+#sub button{height:44px;padding:0 14px;border-radius:6px;border:1px solid #fbeedb55;background:var(--pane);font-size:14px}
+/* 会話 */
+#talk{position:absolute;inset:0;z-index:8;cursor:pointer}
+#talk canvas{position:absolute;bottom:128px;width:min(46vh,300px,56vw);aspect-ratio:200/240}
+#box{position:absolute;left:0;right:0;bottom:0;min-height:142px;padding:16px max(24px,calc(50% - 380px)) 20px;background:var(--pane);border-top:2px solid var(--peach)}
+#box .who{font-weight:800;font-size:20px;color:var(--peach);line-height:1.3}#box p{margin:4px 0 0;font-size:17px;line-height:1.75}
+#box.nar{text-align:center}#skip{position:absolute;right:12px;top:10px;height:44px;padding:0 16px;border-radius:6px;border:1px solid #fbeedb77;background:var(--pane)}
+/* メニュー */
+#menu{position:absolute;inset:0;z-index:9;display:grid;align-content:center;justify-items:center;gap:12px;padding:20px;background:#10272cdd;overflow:auto;touch-action:auto}
+#menu.title{background:none;align-content:end;justify-items:start;padding:0 max(24px,6vw) max(28px,7vh)}
+#menu h1{margin:0;font-size:clamp(44px,9vw,84px);font-weight:800;line-height:1.05;text-shadow:0 2px 20px #10272c}
+#menu h2{margin:0;font-size:32px}#menu p{margin:0;max-width:36em;text-shadow:0 1px 6px #10272c}
+#menu .opts{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+#menu .opts button{min-height:50px;padding:8px 26px;border:2px solid var(--peach);border-radius:6px;background:var(--pane);font-weight:700}
+#menu .opts button:first-child{background:var(--red);border-color:var(--red);color:#fff}
+#menu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0;max-width:680px;font-size:15px}#menu dt{font-weight:700;color:var(--peach)}#menu dd{margin:0}
+@media(max-width:760px){#toast{top:128px}}
+@media(max-width:560px){#cards{gap:5px;padding:6px 6px 10px}#cards button{padding:7px 6px}#cards button strong{font-size:14px}#cards .k{display:none}#touch button{width:60px;height:60px}}
+@media(max-height:430px){#cards button{min-height:70px;padding:5px 10px}#sub{bottom:auto;top:62px}#toast{top:112px}#box{min-height:104px;padding-block:8px 10px}#talk canvas{bottom:98px;width:44vh}#menu{gap:6px}#menu h1{font-size:44px}#menu dl{font-size:14px;gap:2px 14px}}
+</style></head><body>
+<div id="stage">
+  <canvas id="cv" aria-label="ゲーム画面"></canvas>
+  <div id="hud" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="touch" hidden><div><button data-k="left" aria-label="左へ">◀</button><button data-k="right" aria-label="右へ">▶</button></div><div><button data-k="bell">鐘</button><button data-k="jump">跳ぶ</button></div></div>
+  <div id="bat" hidden>
+    <div id="resw"><p><span>共鳴</span><span id="hits"></span><b id="resn">0</b></p><div class="bar"><i id="resb"></i></div><div id="time"></div></div>
+    <div id="sub"><button id="bpot"></button><button id="bend">ターン終了</button></div>
+    <div id="cards"></div>
+  </div>
+  <div id="tools"><button id="bhelp">操作</button><button id="bmute" aria-pressed="false">音 あり</button></div>
+  <div id="talk" hidden><canvas id="port" width="600" height="720"></canvas><div id="box"><div class="who" id="who"></div><p id="line"></p></div><button id="skip">飛ばす</button></div>
+  <div id="menu" hidden></div>
+</div>
+<script src="data.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="game.js"></script>
+</body></html>
