@@ -24,3 +24,5 @@
 | `art.js` | キャラクター、敵、背景の手続き描画(Canvas) |
 | `audio.js` | 効果音とBGMの合成(Web Audio) |
 | `index.html` | 画面の骨組みとスタイル |
+
+[右向きの戦闘画面と美術案](docs/battle/README.md)

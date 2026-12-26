@@ -1,0 +1,27 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>常暮れの鐘 ｜ 絵作りとプレイメモ</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;background:#101920;color:#f1ece2;font:16px/1.85 "Hiragino Mincho ProN","Noto Serif CJK JP",serif}main{padding:3% 6%}h1,h2,h3{color:#ffdc9d;letter-spacing:.09em}h1{margin:0;font-size:clamp(24px,4vw,44px)}h2{margin-top:2em;border-top:1px solid #526063;padding-top:1em}small,a{color:#ffcf94}img{width:100%;display:block}figure{margin:0;position:relative}figure img+img{position:absolute;width:45%;left:6%;transform:scaleX(-1);bottom:22%;filter:drop-shadow(0 3px 2px #27133799)}button{background:#26363a;color:#ffe0af;font:inherit;padding:6px 14px;border:1px solid #ae9669;border-radius:3px;margin:6px 2px}button[aria-pressed=true]{background:#efd19a;color:#182129}section{display:grid;grid-template-columns:1fr 1fr;gap:16px}p{max-width:46em}aside{color:#b0ccc7} @media(max-width:650px){section{grid-template-columns:1fr}button{font-size:14px}}
+</style>
+<main><small>美術案　／　第一章</small><h1>常暮れの鐘</h1>沈まない夕日と、鐘守と三人の魂の旅</main>
+<figure><img src="dusk.png"><img src="party.png" id="party"></figure>
+<main><div><button>探索サイズ</button><button aria-pressed="true">戦闘サイズ</button><button>背景のみ</button></div>
+<p>同じ場所で人物の大きさを比較できます。探索も戦闘も右向きです。右手の聖堂へ向かう一行の前に、敵を置く余白を残しました。</p>
+<a href="party.png">4人の透過PNG</a>　<a href="dusk.png">聖堂と石橋の背景</a>
+<h2>小さくしても見分けられる形</h2>
+<img src="party.png">
+<p>左からイゼル、ガルド、ネフィ、オルト。鐘の曲線、大剣の斜線、双剣の三角形、星球の円で役割を読ませます。アイコンや会話絵にも、この形とキャラごとの色を残します。</p>
+<p>実装時は戦闘用に身長約80〜96ドット、探索用に約48〜56ドットを目安に描き起こします。探索では鎧の装飾を減らし、三つ編みと鐘の隙間を優先。まずイゼルの待機・走り・鐘を鳴らす動きを試してから、残りの仲間へ広げます。今回のPNGは高解像度の静止画です。</p>
+<h2>プレイメモ　／　修正前の記録</h2>
+<aside>GitHub 6ae054e　冒頭から初戦、吊り鐘の橋、最初の篝火まで。ブラウザのスマホ相当画面で、キーとタップを併用しました。</aside>
+<h3>1　会話と戦闘に入ったら、前の通知を片付ける</h3>
+<section><div><img src="gald.png">ガルドと出会った場面に移動案内が残る。</div><div><img src="combat.png">薬の入手通知が「彷徨う影」の名前に重なる。</div></section>
+<p>「……民は、渡りきったか？」と、ガルドがまず他人の無事を尋ねるのが印象的です。ここは二人だけに視線を集めたい。game.js の say と battle の開始時に探索用の toast を消し、戦利品だけは左上の薬の数の横に「+2」と短く出します。先制の通知はその後に出します。</p>
+<h3>2　初戦で一度だけ、空中の敵に届く技を教える</h3>
+<img src="fight4.png">
+<p>5ヒット・共鳴62。次の技はイゼルの「叩き落とし」とガルドの「薙ぎ上げ」。この瞬間、敵がどこまで上がっても届くかはカードから読めません。data.js の技の高さ上限はそれぞれ300と170。初回は浮いた敵の下に小さく「↓ イゼルで叩き落とし」と出し、対応カードを光らせます。以後は命中できる高さの目印だけ残します。入力を禁止すると着地に合わせた先行入力まで失うので、表示だけ変えます。</p>
+<h3>3　鐘の力を、橋と初戦でつなぐ</h3>
+<p>最初の吊り鐘で谷を渡れる仕掛けは、世界観と操作が一つになる良い場面です。同じ鐘で敵も4秒止められ、先制で共鳴が40増えます。最初の敵が近づいたとき、敵の胸と「鐘」ボタンに同じ金の輪を一度だけ出すと、説明を増やさず発見を促せます。橋は8秒で消えるので、残り2秒で石の端から光がこぼれると、引き返す判断もできます。</p>
+<h3>4　物語の余韻を、空の変化で見せる</h3>
+<p>台本上の提案です。オルトが仲間になった後だけ、星球の光に呼応して夕空に一点だけ星を戻します。最後に朝を選んだら星が薄れていく。常暮れを選んだらその星が残る。どちらの答えにも一枚の絵で報いる演出です。</p>
+</main><script>const buttons=[...document.querySelectorAll('button')];buttons.forEach((b,i)=>b.onclick=()=>{document.getElementById('party').style.width=[27,45,0][i]+'%';buttons.forEach(v=>v.setAttribute('aria-pressed',v===b))})</script></html>
