@@ -127,28 +127,28 @@ function fig(g, c, p, t, wind = 0) {
   if (c.weapon === 'orb') { const x = fh[0] + 9, y = fh[1] - 9 + Math.sin(t * 3) * 2; glow(g, x, y, 24, '#9fd8ff', .8); g.fillStyle = '#eaf8ff'; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); g.strokeStyle = '#e2b95a'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, 10, 3.4, t * 1.5, 0, TAU); g.stroke(); }
 }
 
-// ---- ドット絵（試作） ----
+// ---- ドット絵 ----
 // 1コマ w×h、足元の基準点 (ox, oy)、頭から足まで tall ドット。anim は姿勢名ごとのコマ番号。
 // 技の溜めは 'wind:技の姿勢名'。当たりは技の姿勢に入った瞬間に出るので、溜めの最後までに振りかぶりを終える。
-// reach は技を出すときに敵から離れる距離（槍の長さに合わせる）。stride は探索で走り1周に進む距離。
+// reach は技を出すときに相手から離れる距離（武器の長さに合わせる）。stride は探索で走り1周に進む距離。
 const PARTY = { idle: [0, 1, 2, 3], ready: [4, 5, 6, 7], run: [8, 9, 10, 11, 12, 13], jump: [14], guard: [15], hurt: [16], down: [17], win: [18, 19], cast: [20, 21] };
 const ENEMY = { ready: [0, 1, 2, 3], walk: [0, 1, 2, 3], wind: [4, 5], slash: [6, 7], hurt: [8] };
 const SPRITES = {
   isel: { src: 'assets/sprites/isel.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, stride: 120,
     reach: { thrust: 120, rise: 104, slash: 108 },
-    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [12], ready: [16, 17, 18, 19],
+    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [33, 34], ready: [16, 17, 18, 19],
       wind: [13], 'wind:thrust': [13], thrust: [14, 14, 15], 'wind:rise': [20], rise: [21, 22], 'wind:slash': [23, 24], slash: [25],
       guard: [26], hurt: [27], down: [28], jump: [29], fall: [30], win: [31, 32] } },
-  // 以下は素材の到着待ち。画像を置けばそのまま使われ、ない間は従来の絵で描く
-  gald: { src: 'assets/sprites/gald.png', w: 176, h: 128, cols: 4, ox: 64, oy: 112, tall: 64,
+  // 画像が読み込めない場合は従来の絵で描く
+  gald: { src: 'assets/sprites/gald.png', w: 176, h: 128, cols: 4, ox: 64, oy: 112, tall: 64, reach: { slash: 112, rise: 96 },
     anim: { ...PARTY, 'wind:slash': [22, 23], slash: [24, 25], 'wind:rise': [26, 27], rise: [28, 29], thrust: [30, 31] } },
-  nephi: { src: 'assets/sprites/nephi.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64,
+  nephi: { src: 'assets/sprites/nephi.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, reach: { thrust: 86, rise: 72, slash: 80 },
     anim: { ...PARTY, 'wind:thrust': [22], thrust: [23, 24, 25], 'wind:rise': [26], rise: [27, 28, 29], 'wind:slash': [30], slash: [31, 32, 33] } },
   ort: { src: 'assets/sprites/ort.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64,
     anim: { ...PARTY, 'wind:cast': [22, 23] } },
-  armor: { src: 'assets/sprites/armor.png', w: 160, h: 112, cols: 4, ox: 64, oy: 104, tall: 64, anim: { ...ENEMY, hurt: [8], walk: [9, 10, 11, 12, 13, 14] }, fps: { walk: 7 } },
-  wraith: { src: 'assets/sprites/wraith.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, anim: ENEMY },
-  crow: { src: 'assets/sprites/crow.png', w: 96, h: 96, cols: 4, ox: 48, oy: 72, tall: 64, anim: ENEMY, fps: { ready: 9, walk: 9 } },
+  armor: { src: 'assets/sprites/armor.png', w: 160, h: 112, cols: 4, ox: 64, oy: 104, tall: 64, reach: { slash: 108 }, anim: { ...ENEMY, hurt: [8], walk: [9, 10, 11, 12, 13, 14] }, fps: { walk: 7 } },
+  wraith: { src: 'assets/sprites/wraith.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, reach: { slash: 82 }, anim: ENEMY },
+  crow: { src: 'assets/sprites/crow.png', w: 96, h: 96, cols: 4, ox: 48, oy: 72, tall: 64, reach: { slash: 70 }, anim: ENEMY, fps: { ready: 9, walk: 9 } },
   priest: { src: 'assets/sprites/priest.png', w: 224, h: 208, cols: 4, ox: 112, oy: 192, tall: 64, anim: ENEMY },
 };
 let pixel = false;

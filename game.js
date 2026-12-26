@@ -2,12 +2,13 @@
 'use strict';
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SAVE = 'tokogure-save-v1', PIXEL = 'tokogure-pixel', KEYS = ['Z', 'X', 'C', 'V'];
+let sharp = 3, slow = 0; // ドット絵の画素密度の上限。描画が追いつかない端末では2に下げる
 let VW = 960, VH = 540, CW = 960, S = 1, T = 0, shake = 0, stop = 0, flash = 0, flashC = '#fff';
 let G = { mode: 'title', scene: null, wipe: 0 }, B = null, save = null, F = null;
 const K = {}; let parts = [], nums = [], fx = [], waits = [];
 const se = n => Snd.play(n);
 
-function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, pixel ? 3 : 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; CW = r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
+function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, pixel ? sharp : 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; CW = r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
 new ResizeObserver(size).observe($('stage')); size();
 
 // ゲーム内時間で待つ小道具
@@ -41,10 +42,10 @@ $('talk').onclick = () => talk && talk(false); $('skip').onclick = e => { e.stop
 function menu(html, opts, cls = '') { return new Promise(r => { const m = $('menu'); m.className = cls; m.innerHTML = html + '<div class="opts"></div>'; m.hidden = false; release(); opts.forEach((o, i) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { Snd.init(); m.hidden = true; m.innerHTML = ''; b.blur(); r(i); }; m.lastChild.append(b); }); m.querySelector('.opts button').focus({ preventScroll: true }); }); }
 const HELP = `<h2>操作</h2><dl><dt>移動とジャンプ</dt><dd>← → / Space（スマホは画面のボタン）</dd><dt>鐘を鳴らす</dt><dd>X。近くの吊り鐘に響くと光の足場が現れる。敵は動きが止まり、触れれば先制攻撃。</dd><dt>攻撃</dt><dd>Z X C V が仲間4人に対応。カードを押してもよい。押す順番とタイミングで連携がつながる。</dd><dt>共鳴</dt><dd>攻撃を途切れず当てると増え、100で金色のカードを押すと決め技。決め技から決め技へもつながる。</dd><dt>ガード</dt><dd>敵の輪が縮みきる瞬間に、狙われた仲間のボタン。ぴったりなら「見切り」で無傷。</dd><dt>対象と薬</dt><dd>← → か敵をタップで対象変更。B で薬、Enter でターン終了。</dd></dl>`;
 async function setPixel(on) {
-  if (on) try { await loadSprites(); } catch { on = false; toast('ドット絵を読み込めませんでした'); }
-  pixel = on; size(); try { localStorage.setItem(PIXEL, on ? '1' : ''); } catch {}
+  if (on) try { await loadSprites(); } catch { toast('ドット絵を読み込めませんでした'); return; }
+  pixel = on; size();
 }
-async function helpMenu(back) { while (await menu(HELP, [back, `ドット絵（試作） ${pixel ? 'オン' : 'オフ'}`])) await setPixel(!pixel); }
+async function helpMenu(back) { while (await menu(HELP, [back, `ドット絵 ${pixel ? 'オン' : 'オフ'}`])) { await setPixel(!pixel); try { localStorage.setItem(PIXEL, pixel ? '1' : ''); } catch {} } }
 let paused = false; async function help() { if (paused || !$('menu').hidden) return; paused = true; await helpMenu('閉じる'); paused = false; }
 
 // ---- 探索 ----
@@ -129,7 +130,7 @@ function press(i) {
   if (b.res >= 100 && canFin(p)) { b.fin = { p, q: 1 }; return; }
   if (p.ap <= 0) return; if (p.busy) { p.buf = 1; return; } attack(b, p);
 }
-const reach = (id, pose) => spriteOf(id)?.reach?.[pose] ?? 56;
+const reach = (id, pose, d = 56) => spriteOf(id)?.reach?.[pose] ?? d;
 async function attack(b, p) {
   p.busy = 1; p.acted = 1;
   do {
@@ -167,7 +168,7 @@ async function foeTurn(b) {
   b.phase = 'foe'; for (const e of alive(b)) for (let r = 0; r < (e.f.big && e.hp < e.max * .55 ? 3 : e.f.big ? 2 : 1); r++) {
     const up = b.pcs.filter(p => p.hp > 0); if (!up.length) return; await until(() => e.y <= (e.knock ? 0 : e.f.alt) + 1); e.knock = 0;
     const all = e.f.big && (b.turn + r) % 2 === 0, tg = all ? up : [up[Math.floor(rnd(up.length))]], dur = e.f.wind * rnd(1.15, .9) + (all ? .5 : 0); up.forEach(p => p.gt = null);
-    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast('弔鐘　全員を狙っている', 1300); else if (!e.f.big) await0(tween(e, { x: Math.min(...up.map(p => p.hx)) - 62 }, dur * .82));
+    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast('弔鐘　全員を狙っている', 1300); else if (!e.f.big) await0(tween(e, { x: Math.min(...up.map(p => p.hx)) - reach(e.id, 'slash', 62) }, dur * .82));
     await wait(dur - .06); e.pose = 'slash'; e.kt = -1; se(all ? 'big' : 'swing'); await wait(.06);
     for (const p of tg) { const lead = p.gt == null ? 9 : b.atk.t0 + dur - p.gt; let d = e.f.atk * (1 + .1 * (save.lv - 1)) * rnd(1.1, .9) * (all ? .75 : 1);
       if (lead < .13) { d = 0; num(p.x, 120, '見切り', '#8fe3d6', 1.2); b.carry = Math.min(60, (b.carry || 0) + 20); se('parry'); } else if (lead < .38) { d *= .3; num(p.x, 120, 'ガード', '#d6e6e2', .9); se('block'); } else { p.pose = 'hurt'; se('hurt'); shake = 8; if (p.gt != null) num(p.x, 124, '早い！', '#ffb7a0', .8); }
@@ -269,7 +270,8 @@ function drawEnd(k) { const gy = VH * .62, dawn = k === 'dawn'; backdrop(g, VW, 
 
 let last = performance.now();
 function frame(now) {
-  let dt = Math.min(.034, (now - last) / 1000); last = now; if (paused) dt = 0; else pad();
+  const gap = now - last; if (pixel && sharp > 2 && gap < 250) { slow = clamp(slow + (gap > 26 ? 1 : -1), 0, 90); if (slow === 90) { sharp = 2; size(); } }
+  let dt = Math.min(.034, gap / 1000); last = now; if (paused) dt = 0; else pad();
   const n = G.fast || 1; for (let q = 0; q < n; q++) step(dt);
   g.setTransform(S, 0, 0, S, 0, 0); if (shake > .3 && !calm) g.translate(rnd(shake, -shake), rnd(shake, -shake) * .6); shake *= .86 ** (dt * 60);
   if (G.mode === 'title') drawTitle(); else if (G.scene === 'dawn' || G.scene === 'dusk') drawEnd(G.scene); else if (G.scene) memory(g, VW, VH, G.scene, T); else if (G.mode === 'battle') drawBattle(); else if (F) drawField(dt);
@@ -309,6 +311,7 @@ async function title() {
 }
 // ページ更新時も途中から再開する
 const hot = window.claude?.hot; hot?.snapshot(() => save && F && G.mode !== 'title' ? { s: { ...save, x: F.safe.x, y: F.safe.y } } : {});
-try { if (localStorage.getItem(PIXEL)) setPixel(true); } catch {}
-const boot = d => { requestAnimationFrame(frame); if (d?.s) { enter({ ...fresh(), ...d.s }); healAll(); hud(); } else title(); };
+// ドット絵が標準。操作画面でオフにした人だけ従来の絵にする
+let drawn; try { drawn = localStorage.getItem(PIXEL) === '' ? 0 : setPixel(true); } catch { drawn = setPixel(true); }
+const boot = async d => { await Promise.race([drawn, new Promise(r => setTimeout(r, 1500))]); requestAnimationFrame(frame); if (d?.s) { enter({ ...fresh(), ...d.s }); healAll(); hud(); } else title(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
