@@ -2,12 +2,12 @@
 'use strict';
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SAVE = 'tokogure-save-v1', KEYS = ['Z', 'X', 'C', 'V'];
-let VW = 960, VH = 540, S = 1, T = 0, shake = 0, stop = 0, flash = 0, flashC = '#fff';
+let VW = 960, VH = 540, CW = 960, S = 1, T = 0, shake = 0, stop = 0, flash = 0, flashC = '#fff';
 let G = { mode: 'title', scene: null, wipe: 0 }, B = null, save = null, F = null;
 const K = {}; let parts = [], nums = [], fx = [], waits = [];
 const se = n => Snd.play(n);
 
-function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
+function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; CW = r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
 new ResizeObserver(size).observe($('stage')); size();
 
 // ゲーム内時間で待つ小道具
@@ -15,7 +15,8 @@ const wait = s => new Promise(r => waits.push({ t: T + s, r })), until = f => ne
 function tween(o, to, d) { const a = {}, t0 = T; for (const k in to) a[k] = o[k]; return new Promise(r => waits.push({ f() { const k = clamp((T - t0) / d, 0, 1), e = 1 - (1 - k) ** 2; for (const q in to) o[q] = lerp(a[q], to[q], e); return k >= 1; }, r })); }
 const spark = (x, y, n, col, v = 260, gr = 500) => { for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(v, v * .2); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: gr, l: rnd(.6, .25), m: .6, c: col, r: rnd(7, 3) }); } };
 const num = (x, y, s, col = '#fff6e4', big = 1) => nums.push({ x: x + rnd(14, -14), y, s: String(s), c: col, b: big, l: .9 });
-let toastT; function toast(s, d = 3200) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, d); }
+let toastT; function toast(s, d = 3200) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(hush, d); }
+function hush() { clearTimeout(toastT); $('toast').hidden = true; }
 
 // ---- セーブ ----
 const fresh = () => ({ lv: 1, exp: 0, party: ['isel'], pot: 3, atkB: 1, hpB: 1, hp: {}, foes: [], chests: [], events: [], x: MAP.start, y: 0 });
@@ -27,7 +28,7 @@ function load() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return
 // ---- 会話とメニュー ----
 let talk = null; const pg = $('port').getContext('2d');
 async function say(lines) {
-  const was = G.mode; G.mode = 'talk'; $('talk').hidden = false; release(); let skip = false;
+  const was = G.mode; hush(); G.mode = 'talk'; $('talk').hidden = false; release(); let skip = false;
   for (const [who, text, emo] of lines) {
     if (skip) break;
     $('box').className = who ? '' : 'nar'; $('who').textContent = who ? (CH[who] || FOE[who]).name : ''; $('port').hidden = !who;
@@ -93,9 +94,10 @@ async function boss() {
 // ---- 戦闘 ----
 async function battle(kinds, adv, isBoss) {
   const k = 1 + .1 * (save.lv - 1) + .3 * (save.party.length - 2);
-  B = { res: 0, timer: 0, tmax: 1, hits: 0, gems: 0, turn: 0, phase: 'intro', tgt: 0, atk: null, fin: null, isBoss, over: false,
-    pcs: save.party.map((id, i) => ({ id, c: CH[id], x: 460, y: 0, hx: 120 + i * 62, z: [6, 30, 0, 26][i], hp: Math.max(1, save.hp[id]), ap: 0, n: 0, ct: 0, busy: 0, cur: [...POSE.ready], pose: 'ready', flash: 0 })),
-    foes: kinds.map((id, i) => { const f = FOE[id], hp = Math.round(f.big ? f.hp : f.hp * k), x = f.big ? -170 : -90 - i * 96; return { id, f, x, hx: x, y: f.alt, z: f.big ? 14 : [4, 26, 10][i], vy: 0, hp, max: hp, show: hp, guard: f.guard || 0, k: 0, flash: 0, t: i * 2, cur: [...POSE.ready], pose: 'ready', knock: 0, dead: 0 }; }) };
+  const tight = VH > VW; hush(); // 縦画面では隊列を詰め、その分だけ大きく映す
+  B = { tight, res: 0, timer: 0, tmax: 1, hits: 0, gems: 0, turn: 0, phase: 'intro', tgt: 0, atk: null, fin: null, isBoss, over: false,
+    pcs: save.party.map((id, i) => ({ id, c: CH[id], x: 460, y: 0, hx: tight ? 96 + i * 46 : 120 + i * 62, z: [6, 30, 0, 26][i], hp: Math.max(1, save.hp[id]), ap: 0, n: 0, ct: 0, busy: 0, cur: [...POSE.ready], pose: 'ready', flash: 0 })),
+    foes: kinds.map((id, i) => { const f = FOE[id], hp = Math.round(f.big ? f.hp : f.hp * k), x = f.big ? (tight ? -158 : -170) : tight ? -84 - i * 76 : -90 - i * 96; return { id, f, x, hx: x, y: f.alt, z: f.big ? 14 : [4, 26, 10][i], vy: 0, hp, max: hp, show: hp, guard: f.guard || 0, k: 0, flash: 0, t: i * 2, cur: [...POSE.ready], pose: 'ready', knock: 0, dead: 0 }; }) };
   const b = B; G.mode = 'battle'; G.scene = null; $('bat').hidden = false; cards(); Snd.song(isBoss ? 'boss' : 'battle');
   b.pcs.forEach((p, i) => { p.pose = 'run'; wait(i * .07).then(() => tween(p, { x: p.hx }, .5)).then(() => p.pose = 'ready'); });
   if (adv) toast(adv > 0 ? '先制！ 共鳴 +40' : '不意打ちを受けた！', 1800); await wait(1);
@@ -151,7 +153,7 @@ function strike(b, p, e, m, fin) {
 const bspark = (x, y, z, n, c) => { for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(330, 60); parts.push({ b: 1, x, y: -y + z, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 90, g: 700, l: rnd(.6, .2), m: .6, c, r: rnd(7, 3) }); } };
 async function finish(b) {
   const p = b.fin.p, f = FIN[p.id]; b.fin = { p, f, t0: T, cut: 1 }; p.ct = 3; p.busy = 1; b.res = 0; b.ready = false; p.pose = 'cast'; se('cut'); await wait(1.25);
-  b.fin.cut = 0; b.fin.t1 = T; if (p.id === 'gald' || p.id === 'nephi') { p.pose = 'thrust'; await tween(p, { x: -330 }, .22); } if (p.id === 'isel') se('big'); await wait(.35);
+  b.fin.cut = 0; b.fin.t1 = T; if (p.id === 'gald' || p.id === 'nephi') { p.pose = 'thrust'; await tween(p, { x: b.tight ? -250 : -330 }, .22); } if (p.id === 'isel') se('big'); await wait(.35);
   for (let i = 0; i < f.hits; i++) { const a = alive(b); if (!a.length) break; a.forEach((e, j) => { const r = b.res; strike(b, p, e, { pow: f.pow * (a.length > 1 ? .72 : 1), res: j ? 0 : f.res }, true); if (!e.f.big) e.vy = 160; if (j) b.res = Math.max(r, b.res); }); await wait(p.id === 'gald' ? .26 : p.id === 'nephi' ? .075 : .15); }
   if (!calm) { flash = .7; flashC = f.col; } shake = 16; await wait(.4); p.pose = 'jump'; await tween(p, { x: p.hx }, .3); p.pose = 'ready'; p.busy = 0; b.fin = null; if (b.res > 0) b.timer = b.tmax = b.res >= 100 ? 4 : 2.6;
 }
@@ -159,7 +161,7 @@ async function foeTurn(b) {
   b.phase = 'foe'; for (const e of alive(b)) for (let r = 0; r < (e.f.big && e.hp < e.max * .55 ? 3 : e.f.big ? 2 : 1); r++) {
     const up = b.pcs.filter(p => p.hp > 0); if (!up.length) return; await until(() => e.y <= (e.knock ? 0 : e.f.alt) + 1); e.knock = 0;
     const all = e.f.big && (b.turn + r) % 2 === 0, tg = all ? up : [up[Math.floor(rnd(up.length))]], dur = e.f.wind * rnd(1.15, .9) + (all ? .5 : 0); up.forEach(p => p.gt = null);
-    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast('弔鐘　全員を狙っている', 1300); else if (!e.f.big) await0(tween(e, { x: tg[0].hx - 62 }, dur * .82));
+    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast('弔鐘　全員を狙っている', 1300); else if (!e.f.big) await0(tween(e, { x: Math.min(...up.map(p => p.hx)) - 62 }, dur * .82));
     await wait(dur - .06); e.pose = 'slash'; e.kt = -1; se(all ? 'big' : 'swing'); await wait(.06);
     for (const p of tg) { const lead = p.gt == null ? 9 : b.atk.t0 + dur - p.gt; let d = e.f.atk * (1 + .1 * (save.lv - 1)) * rnd(1.1, .9) * (all ? .75 : 1);
       if (lead < .13) { d = 0; num(p.x, 120, '見切り', '#8fe3d6', 1.2); b.carry = Math.min(60, (b.carry || 0) + 20); se('parry'); } else if (lead < .38) { d *= .3; num(p.x, 120, 'ガード', '#d6e6e2', .9); se('block'); } else { p.pose = 'hurt'; se('hurt'); shake = 8; if (p.gt != null) num(p.x, 124, '早い！', '#ffb7a0', .8); }
@@ -173,13 +175,15 @@ function potion() { const b = B; if (!b || b.phase !== 'player' || b.fin || save
 function endTurn() { if (B?.phase === 'player' && !B.fin && !B.pcs.some(p => p.busy)) B.pass = true; }
 function aim(d) { if (B?.phase !== 'player') return; const n = B.foes.length; for (let i = 0; i < n; i++) { B.tgt = (B.tgt + d + n) % n; if (B.foes[B.tgt].hp > 0) return; } }
 
-let cardEls = [];
-function cards() { $('cards').innerHTML = B.pcs.map((p, i) => `<button data-i="${i}"><span class="k">${KEYS[i]}</span><strong>${p.c.name}</strong><span class="bar" style="display:block"><i></i></span><small></small><small></small></button>`).join(''); cardEls = [...$('cards').children].map(el => ({ el, bar: el.querySelector('i'), s: el.querySelectorAll('small') })); cardEls.forEach(({ el }, i) => { el.onpointerdown = e => { e.preventDefault(); Snd.init(); press(i); }; }); }
+let cardEls = [], foeEls = [];
+function cards() { $('foes').innerHTML = B.foes.length > 1 ? B.foes.map(e => `<button><span>${e.f.name}</span><span class="bar"><i></i></span></button>`).join('') : ''; foeEls = [...$('foes').children].map((el, i) => { el.onpointerdown = e => { e.preventDefault(); if (B.phase === 'player' && B.foes[i].hp > 0) B.tgt = i; }; return { el, bar: el.querySelector('i') }; });
+  $('cards').innerHTML = B.pcs.map((p, i) => `<button data-i="${i}"><span class="k">${KEYS[i]}</span><strong>${p.c.name}</strong><span class="bar" style="display:block"><i></i></span><small></small><small></small></button>`).join(''); cardEls = [...$('cards').children].map(el => ({ el, bar: el.querySelector('i'), s: el.querySelectorAll('small') })); cardEls.forEach(({ el }, i) => { el.onpointerdown = e => { e.preventDefault(); Snd.init(); press(i); }; }); }
 const set = (el, k, v) => { if (el[k] !== v) el[k] = v; };
 function ui() {
   const b = B; b.pcs.forEach((p, i) => { const c = cardEls[i], m = maxHp(p.id), mv = MOVES[p.id][p.n], fin = b.phase === 'player' && b.res >= 100 && canFin(p) && !b.fin, dan = b.phase === 'foe' && b.atk?.tg.includes(p) && p.gt == null;
     set(c.el, 'className', fin ? 'fin' : dan ? 'danger' : p.hp <= 0 || (b.phase === 'player' && p.ap <= 0) ? 'off' : ''); const w = Math.round(p.hp / m * 100) + '%'; if (c.w !== w) c.bar.style.width = c.w = w; set(c.s[0], 'textContent', `${p.hp} / ${m}`);
     set(c.s[1], 'textContent', p.hp <= 0 ? '戦闘不能' : fin ? '決め技！' : dan ? 'ガード！' : p.ap > 0 && mv ? `${mv.name} ${'●'.repeat(p.ap)}` : '行動済み'); });
+  const now = b.phase === 'player' ? target() : null; foeEls.forEach((c, i) => { const e = b.foes[i], w = Math.max(0, e.hp) / e.max * 100 + '%'; set(c.el, 'className', e.hp <= 0 ? 'off' : e === now ? 'on' : ''); if (c.w !== w) c.bar.style.width = c.w = w; });
   set($('resn'), 'textContent', String(Math.round(b.res))); $('resb').style.width = b.res + '%'; $('time').style.width = b.timer > 0 && b.phase === 'player' ? b.timer / b.tmax * 100 + '%' : 0; set($('hits'), 'textContent', b.hits > 1 ? b.hits + ' ヒット' : ''); set($('bpot'), 'textContent', '薬 ' + save.pot);
 }
 function battleStep(dt) {
@@ -213,14 +217,16 @@ function drawField(dt) {
 }
 function drawParts() { for (const p of parts) { const a = p.l / p.m; if (p.hit) { g.save(); g.translate(p.wx, -p.wy + p.z); g.rotate(p.a); g.fillStyle = p.c; const r = 46 * (1.3 - a), w = 9 * a; for (let i = 0; i < 2; i++) { g.rotate(1.57); g.beginPath(); g.moveTo(-r, 0); g.lineTo(0, w); g.lineTo(r, 0); g.lineTo(0, -w); g.fill(); } g.restore(); } else glow(g, p.x, p.y, p.r * 1.7 * a + 1, p.c, a * 1.4); } }
 // 戦闘の原点は画面中央。人物と技だけを反転し、文字とゲージは正向きに描く。
-const battleX = x => -x;
+const battleX = x => -x, battleY = () => VH > VW ? VH * .56 : VH * .64, zoom = () => VH > VW ? VW / (B.tight ? 560 : 720) : 1;
+// 画面上で13px未満にならない文字サイズ
+const legible = (n, z = 1) => Math.max(n, 13 * VW / CW / z);
 function drawBattle() {
-  const b = B, gy = VH > VW ? VH * .56 : VH * .64; backdrop(g, VW, VH, (F?.cx || 0) + 300, b.isBoss ? -420 : 0, T);
+  const b = B, gy = battleY(), z = zoom(); backdrop(g, VW, VH, (F?.cx || 0) + 300, b.isBoss ? -420 : 0, T);
   if (b.isBoss) bellShape(g, VW / 2, gy - 400, 6.5, 0, T); for (const s of [-1, 1]) { column(g, VW / 2 + s * 330, gy - 8, 330); column(g, VW / 2 + s * 455, gy + 4, 400); }
   const q = g.createLinearGradient(0, gy - 26, 0, VH); q.addColorStop(0, '#7c6a5e'); q.addColorStop(.16, '#3c5355'); q.addColorStop(1, '#10272c'); g.fillStyle = q; g.fillRect(0, gy - 26, VW, VH); g.fillStyle = '#f0b98c'; g.fillRect(0, gy - 26, VW, 2);
   g.strokeStyle = 'rgba(10,24,27,.4)'; g.lineWidth = 2; g.beginPath(); for (let i = -9; i < 10; i++) { g.moveTo(VW / 2 + i * 70, gy - 25); g.lineTo(VW / 2 + i * 190, VH); } for (const y of [-12, 12, 50, 104, 180]) { g.moveTo(0, gy + y); g.lineTo(VW, gy + y); } g.stroke();
   const fin = b.fin?.f; if (fin) { g.fillStyle = 'rgba(8,18,21,.62)'; g.fillRect(0, 0, VW, VH); }
-  g.save(); g.translate(VW / 2, gy); g.save(); g.scale(-1, 1); if (fin && !b.fin.cut) finBack(b);
+  g.save(); g.translate(VW / 2, gy); g.scale(z, z); g.save(); g.scale(-1, 1); if (fin && !b.fin.cut) finBack(b);
   const L = [...b.pcs.map(p => ({ z: p.z, p })), ...b.foes.map(e => ({ z: e.z, e }))].sort((a, c) => a.z - c.z);
   for (const { p, e } of L) {
     if (p) { shadow(p.x, p.z, 26); g.save(); g.translate(p.x, p.z - p.y); g.scale(-1.12, 1.12); fig(g, p.c, p.cur, T + p.z, p.pose === 'run' ? 1 : 0); g.restore(); if (p.flash > 0) glow(g, p.x, p.z - p.y - 50, 70, '#ffb7a0', .8); }
@@ -230,16 +236,16 @@ function drawBattle() {
   drawParts(); if (fin && !b.fin.cut) finFront(b);
   g.restore();
   g.textAlign = 'center'; g.lineJoin = 'round';
-  for (const e of b.foes) if (e.hp > 0) { const x = battleX(e.x), w = e.f.big ? 230 : 70, y = e.f.big ? e.z + 14 : e.z - e.y - e.f.h * 1.15 - 34; g.fillStyle = '#0a1a1d'; g.fillRect(x - w / 2 - 2, y, w + 4, 9); g.fillStyle = '#fff1d6'; g.fillRect(x - w / 2, y + 2, w * e.show / e.max, 5); g.fillStyle = '#d9513c'; g.fillRect(x - w / 2, y + 2, w * Math.max(0, e.hp) / e.max, 5); if (e.guard > 0) { path(g, [[x - w / 2 - 20, y - 4], [x - w / 2 - 6, y - 4], [x - w / 2 - 7, y + 9, x - w / 2 - 13, y + 13], [x - w / 2 - 19, y + 9, x - w / 2 - 20, y - 4]], '#b8cfce', OUT, 2); }
-    if (b.phase === 'player' && !fin && e === target()) { text(e.f.name, x, y + (e.f.big ? 30 : -8), 15, '#fbeedb'); if (!e.f.big) { const by = Math.sin(T * 6) * 3; path(g, [[x - 9, y - 38 + by], [x + 9, y - 38 + by], [x, y - 26 + by]], '#d9513c', '#fff1d6', 2); } } }
+  for (const e of b.foes) if (e.hp > 0) { const x = battleX(e.x), w = e.f.big ? (b.tight ? 210 : 230) : 70, y = e.f.big ? e.z + 14 : e.z - e.y - e.f.h * 1.15 - 34; g.fillStyle = '#0a1a1d'; g.fillRect(x - w / 2 - 2, y, w + 4, 9); g.fillStyle = '#fff1d6'; g.fillRect(x - w / 2, y + 2, w * e.show / e.max, 5); g.fillStyle = '#d9513c'; g.fillRect(x - w / 2, y + 2, w * Math.max(0, e.hp) / e.max, 5); if (e.guard > 0) { path(g, [[x - w / 2 - 20, y - 4], [x - w / 2 - 6, y - 4], [x - w / 2 - 7, y + 9, x - w / 2 - 13, y + 13], [x - w / 2 - 19, y + 9, x - w / 2 - 20, y - 4]], '#b8cfce', OUT, 2); }
+    if (b.phase === 'player' && !fin && e === target()) { text(e.f.name, x, y + (e.f.big ? 14 + legible(15, z) : -8), legible(15, z), '#fbeedb'); if (!e.f.big) { const by = Math.sin(T * 6) * 3; const ty = y - 11 - legible(15, z) + by; path(g, [[x - 9, ty - 12], [x + 9, ty - 12], [x, ty]], '#d9513c', '#fff1d6', 2); } } }
   if (b.atk) { const k = clamp((T - b.atk.t0) / b.atk.dur, 0, 1); for (const p of b.atk.tg) { const y = p.z - 56; g.lineWidth = 4; g.strokeStyle = '#fff1d6'; g.beginPath(); g.arc(battleX(p.x), y, 34, 0, TAU); g.stroke(); g.lineWidth = 5; g.strokeStyle = p.gt != null ? '#8b9c9d' : k > .72 ? '#ffd24a' : '#ff6a4d'; g.beginPath(); g.arc(battleX(p.x), y, 34 + (1 - k) * 90, 0, TAU); g.stroke(); } }
-  for (const n of nums) { g.globalAlpha = clamp(n.l * 3, 0, 1); text(n.s, battleX(n.x), -n.y - (1 - n.l / .9) * 46, 24 * n.b, n.c); g.globalAlpha = 1; } g.restore();
-  if (fin && b.fin.cut) cutin(b.fin); if (b.phase === 'player' && !b.fin && b.first && b.turn === 1) { text(matchMedia('(pointer:coarse)').matches ? 'カードを押して攻撃' : 'Z X C V で攻撃をつなげ', VW / 2, VH * .24, 22, '#fff6e4'); if (b.hits) b.first = false; }
+  for (const n of nums) { g.globalAlpha = clamp(n.l * 3, 0, 1); text(n.s, battleX(n.x), -n.y - (1 - n.l / .9) * 46, legible(24 * n.b, z), n.c); g.globalAlpha = 1; } g.restore();
+  if (fin && b.fin.cut) cutin(b.fin); if (b.phase === 'player' && !b.fin && b.first && b.turn === 1) { text(matchMedia('(pointer:coarse)').matches ? 'カードを押して攻撃' : 'Z X C V で攻撃をつなげ', VW / 2, VH * .24, legible(22) * (VH > VW ? 1.25 : 1), '#fff6e4'); if (b.hits) b.first = false; }
 }
 function text(s, x, y, z, c) { g.textAlign = 'center'; g.font = `800 ${z}px "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif`; g.lineJoin = 'round'; g.lineWidth = Math.max(4, z * .2); g.strokeStyle = '#0a1a1d'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); }
 function cutin({ p, f, t0 }) {
   const t = T - t0, o = clamp(t / .16, 0, 1) * clamp((1.25 - t) / .14, 0, 1), h = Math.min(230, VH * .44) * o, y = VH * .4; g.save(); g.beginPath(); g.moveTo(0, y - h / 2 + 34); g.lineTo(VW, y - h / 2 - 20); g.lineTo(VW, y + h / 2 - 34); g.lineTo(0, y + h / 2 + 20); g.closePath(); g.fillStyle = f.col; g.fill(); g.clip(); g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 16; i++) { const x = ((i * 191 + T * 2600) % (VW + 500)) - 400; g.fillRect(x, y - 140 + i * 18, 300, 3); }
-  g.translate(VW, 0); g.scale(-1, 1); g.translate(VW * .7 - 200 + (1 - o) * 200 - t * 24, y - 250); g.scale(2.3, 2.3); bust(g, p.id, 'angry'); g.restore(); if (o > .5) { const z = Math.min(44, VW / 19); text(f.name, VW * .67, y + h * .22, z, '#fff6e4'); text(f.cry, VW * .67, y - h * .12, z * .48, '#fff6e4'); }
+  g.translate(VW * .3 - 260 - (1 - o) * 200 + t * 24, y - 250); g.scale(2.3, 2.3); bust(g, p.id, 'angry'); g.restore(); if (o > .5) { const z = Math.min(44, VW / 19); text(f.name, VW * .67, y + h * .22, z, '#fff6e4'); text(f.cry, VW * .67, y - h * .12, legible(z * .48), '#fff6e4'); }
 }
 function finBack({ fin: { p, f, t1 } }) { const t = T - t1; glow(g, -170, -90, 330, f.col, .6); if (p.id === 'ort') { g.strokeStyle = f.col; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.save(); g.translate(-170, -330); g.scale(1, .3); g.rotate(t * (i % 2 ? 1 : -1)); g.beginPath(); g.arc(0, 0, 210 - i * 40, 0, TAU); g.stroke(); g.strokeRect(-110 + i * 14, -110 + i * 14, 220 - i * 28, 220 - i * 28); g.restore(); } } }
 function finFront({ fin: { p, f, t1 } }) {
@@ -286,7 +292,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const a = e.code === 'KeyZ' ? 'jump' : MAPK[e.code]; if (a) K[a] = false; }); addEventListener('blur', release);
 addEventListener('pointerdown', e => { Snd.init(); if (e.pointerType === 'touch') touch = true; }, true);
 $('touch').querySelectorAll('button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); b.classList.add('on'); act(b.dataset.k); }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { b.classList.remove('on'); K[b.dataset.k] = false; }; });
-cv.onpointerdown = e => { if (G.mode !== 'battle') return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW - VW / 2; let d = 60; B.foes.forEach((q, i) => { if (q.hp > 0 && Math.abs(battleX(q.x) - x) < d) { d = Math.abs(battleX(q.x) - x); B.tgt = i; } }); };
+cv.onpointerdown = e => { if (G.mode !== 'battle') return; const r = cv.getBoundingClientRect(), z = zoom(), x = ((e.clientX - r.left) / r.width * VW - VW / 2) / z, y = ((e.clientY - r.top) / r.height * VH - battleY()) / z; let d = 60; B.foes.forEach((q, i) => { const foot = q.z - q.y; if (q.hp > 0 && y < foot + 30 && y > foot - q.f.h * 1.15 - 80 && Math.abs(battleX(q.x) - x) < d) { d = Math.abs(battleX(q.x) - x); B.tgt = i; } }); };
 $('bend').onclick = e => { e.currentTarget.blur(); endTurn(); }; $('bpot').onclick = e => { e.currentTarget.blur(); potion(); }; $('bhelp').onclick = e => { e.currentTarget.blur(); help(); }; $('bmute').onclick = e => { const m = Snd.mute(); $('bmute').textContent = m ? '音 なし' : '音 あり'; $('bmute').setAttribute('aria-pressed', m); e.currentTarget.blur(); };
 let pb = {}; function pad() { const p = navigator.getGamepads?.()[0]; if (!p) return; const ax = p.axes[0], st = { left: ax < -.4 || p.buttons[14]?.pressed, right: ax > .4 || p.buttons[15]?.pressed, b0: p.buttons[0]?.pressed, b1: p.buttons[1]?.pressed, b2: p.buttons[2]?.pressed, b3: p.buttons[3]?.pressed, ok: p.buttons[9]?.pressed, pot: p.buttons[5]?.pressed }; for (const k in st) if (!!st[k] !== !!pb[k]) { if (st[k]) { const m = $('menu'); if (!m.hidden) { if (k === 'b0') m.querySelector('.opts button').click(); } else if (G.mode === 'battle' && k[0] === 'b') press([2, 3, 0, 1].indexOf(+k[1])); else if (k === 'pot') potion(); else act({ b0: 'jump', b2: 'bell' }[k] || k); } else K[{ b0: 'jump', b2: 'bell' }[k] || k] = false; } pb = st; }
 
