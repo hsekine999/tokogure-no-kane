@@ -252,7 +252,16 @@ function owl(g, t, k = 0) {
 
 // ---- 背景と小物と顔の画像 ----
 // 画像を置いたら WORLD に名前を足す。ないものは手続き描画のまま。大きさの約束はIssueの依頼書を参照。
-const WORLD = [];
+const WORLD = [
+  'bg/dawn-sky', 'bg/dusk-sky', 'bg/tower-sky',
+  'faces/gald', 'faces/isel', 'faces/nephi', 'faces/ort',
+  'faces/priest', 'world/bell-big', 'world/bell', 'world/brazier',
+  'world/chest', 'world/column-tower', 'world/column', 'world/gate',
+  'world/ground-top-tower', 'world/ground-top', 'world/ground-tower', 'world/ground',
+  'world/ledge-tower', 'world/ledge', 'world/soul', 'bg/dawn-cloud',
+  'bg/dawn-far', 'bg/dawn-mid', 'bg/dusk-cloud', 'bg/dusk-far',
+  'bg/dusk-mid', 'bg/tower-cloud', 'bg/tower-far', 'bg/tower-mid',
+];
 const EMO = ['calm', 'smile', 'sad', 'angry', 'shock'], worldImg = {};
 function loadWorld() { for (const n of WORLD) if (!worldImg[n]) { const i = worldImg[n] = new Image(); i.src = 'assets/' + n + '.png'; } }
 const pic = n => { const i = pixel && worldImg[n]; return i && i.complete && i.naturalWidth ? i : null; };
@@ -274,8 +283,15 @@ function band(g, img, off, base, open) {
   g.save(); g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0); for (; x < cw; x += w) { g.drawImage(img, x, y, w, h); if (!open && y + h < ch) g.drawImage(img, 0, img.height - 1, img.width, 1, x, y + h, w, ch - y - h); } g.restore();
 }
 function face(g, id, emo) {
-  const img = pic('faces/' + id); if (!img) return false; const c = Math.max(1, img.width / 100), i = Math.max(0, EMO.indexOf(emo)), m = g.getTransform(), n = Math.max(1, Math.round(m.d * 2));
-  g.save(); g.imageSmoothingEnabled = false; g.setTransform(n, 0, 0, n, Math.round(m.e), Math.round(m.f + m.d * 240 - 120 * n)); g.drawImage(img, (i < c ? i : 0) * 100, 0, 100, 120, 0, 0, 100, 120); g.restore(); return true;
+  const img = pic('faces/' + id);
+  if (!img) return false;
+  const size = img.height, i = Math.max(0, EMO.indexOf(emo));
+  const frame = (i + 1) * size <= img.width ? i : 0;
+  g.save();
+  g.imageSmoothingEnabled = true;
+  g.drawImage(img, frame * size, 0, size, size, 0, 40, 200, 200);
+  g.restore();
+  return true;
 }
 
 // 立ち絵（正面胸像）。横200×縦240の座標系。
@@ -353,13 +369,44 @@ function gothic(g, x, y, w, h, col, lit) { // 尖塔
   if (lit) { g.fillStyle = lit; for (let i = 0; i < Math.floor(h / 60); i++) { const a = x + w / 2, b = y - h + 18 + i * 52; g.beginPath(); g.moveTo(a - 4, b + 22); g.lineTo(a - 4, b + 7); g.quadraticCurveTo(a, b, a, b - 2); g.quadraticCurveTo(a, b, a + 4, b + 7); g.lineTo(a + 4, b + 22); g.fill(); } }
 }
 function backdrop(g, W, H, cx, cy, t, dawn = 0) {
-  const hz = H * .68 - cy * (theme === 'tower' ? .06 : .12), name = dawn ? 'dawn' : theme, C = THEME[name]; sky(g, W, H, hz + 40, dawn);
+  const name = dawn ? 'dawn' : theme, C = THEME[name];
+  const panorama = pic('bg/' + name + '-sky');
+  if (panorama) {
+    // 画面が縦長でも空と建物の比率を保ち、カメラの移動は絵の両端で止める。
+    const height = Math.ceil(Math.max(H * .72, W / 3)), width = height * 3;
+    const focus = name === 'tower' ? .24 : dawn ? .27 : .68;
+    const x = Math.round(clamp(width * focus - W * .48 + cx * .07, 0, width - W));
+    const y = Math.round(clamp(-cy * .03, -H * .04, H * .025));
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.drawImage(panorama, -x, y, width, height);
+    if (y > 0) g.drawImage(panorama, 0, 0, panorama.width, 1, -x, 0, width, y);
+    const mist = name === 'tower' ? '#14172f' : dawn ? '#b6c7c7' : '#28233a';
+    g.fillStyle = mist;
+    g.fillRect(0, y + height, W, H);
+    const fade = g.createLinearGradient(0, y + height * .79, 0, y + height);
+    fade.addColorStop(0, mist + '00');
+    fade.addColorStop(1, mist);
+    g.fillStyle = fade;
+    g.fillRect(0, y + height * .79, W, H);
+    const shade = g.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, 'rgba(10,12,32,.48)');
+    shade.addColorStop(.52, 'rgba(10,12,32,0)');
+    shade.addColorStop(1, 'rgba(10,12,32,.5)');
+    g.fillStyle = shade;
+    g.fillRect(0, 0, W, H);
+    g.restore();
+    return;
+  }
+  const pc = pic(`bg/${name}-cloud`), pf = pic(`bg/${name}-far`), pm = pic(`bg/${name}-mid`);
+  // 縦長の画面でも尖塔と月が地面に隠れないようにする。
+  const lift = pf ? 24 + Math.max(0, H - W) * .25 : 0;
+  const hz = H * .68 - lift - cy * (theme === 'tower' ? .06 : .12); sky(g, W, H, hz + 40, dawn);
   if (name === 'tower') for (let i = 0; i < 90; i++) { const x = (i * 173.3 - cx * .015 % W + W * 2) % W, y = i * 71.9 % (hz * .85); g.fillStyle = `rgba(255,250,225,${.35 + .45 * Math.abs(Math.sin(t * .8 + i))})`; g.fillRect(x, y, i % 9 ? 2 : 3.4, i % 9 ? 2 : 3.4); }
   const sx = W * .62 - cx * .02, sy = hz - (dawn ? H * .32 : 24); glow(g, sx, sy, 300, C.sun, .75); g.fillStyle = C.disc; g.beginPath(); g.arc(sx, sy, 74, 0, TAU); g.fill();
-  const pc = pic(`bg/${name}-cloud`), pf = pic(`bg/${name}-far`), pm = pic(`bg/${name}-mid`);
   if (pc) band(g, pc, cx * .04 + t * 4, hz - 60, 1); else tile(g, layer('cloud' + name, 1500, 300, (q, r) => { for (let i = 0; i < 26; i++) { const x = r() * 1500, y = 20 + r() * 250, w = 90 + r() * 240; q.fillStyle = C.cloud[y < 130 ? 0 : 1]; for (const o of [-1500, 0, 1500]) { q.beginPath(); q.ellipse(x + o, y, w, 5 + r() * 9, 0, 0, TAU); q.fill(); } } }), cx * .04 + t * 4, hz - 300, W);
   if (pf) band(g, pf, cx * .12, hz + 60); else tile(g, layer('far' + name, 1700, 900, (q, r) => { const c = C.far; for (let i = 0; i < 22; i++) gothic(q, 20 + r() * 1620, 420, 16 + r() * 24, 40 + r() * 150, c); gothic(q, 760, 420, 70, 230, c); gothic(q, 720, 420, 34, 170, c); gothic(q, 836, 420, 34, 170, c); q.fillStyle = c; q.fillRect(0, 400, 1700, 500); }), cx * .12, hz - 370, W);
-  if (pm) band(g, pm, cx * .3, hz + 170 - cy * .1); else tile(g, layer('mid' + name, 1900, 1100, (q, r) => {
+  if (pm) band(g, pm, cx * .3, hz + 138 - cy * .04); else tile(g, layer('mid' + name, 1900, 1100, (q, r) => {
     const c = C.mid, l = C.lit; for (let i = 0; i < 8; i++) gothic(q, 60 + i * 230 + r() * 90, 420, 34 + r() * 26, 70 + r() * 190, c, l);
     q.fillStyle = c; for (let i = 0; i < 10; i++) { const x = i * 190; q.beginPath(); q.moveTo(x, 1100); q.lineTo(x, 340); q.lineTo(x + 190, 340); q.lineTo(x + 190, 1100); q.lineTo(x + 160, 1100); q.lineTo(x + 160, 440); q.quadraticCurveTo(x + 150, 385, x + 95, 360); q.quadraticCurveTo(x + 40, 385, x + 30, 440); q.lineTo(x + 30, 1100); q.fill(); } q.fillRect(0, 520, 1900, 600);
   }), cx * .3, hz - 330 - cy * .1, W);
@@ -368,7 +415,16 @@ function backdrop(g, W, H, cx, cy, t, dawn = 0) {
 function stone(g, x, y, w, h) {
   const C = THEME[theme].stone, pt = themed('world/ground-top'), pg = themed('world/ground'), th = themed('world/ledge');
   if (h < 30 && th) { const c = th.width / 3; fillTile(g, th, x, y, w, 40, c, c); prop(g, th, 3, 0, 0, 0, x, y); prop(g, th, 3, 2, c, 0, x + w, y); return; }
-  if (h >= 30 && pt && pg) { fillTile(g, pg, x, y, w, h); fillTile(g, pt, x, y - 4, w, pt.height / 1.25); return; }
+  if (h >= 30 && pt && pg) {
+    fillTile(g, pg, x, y, w, h);
+    const depth = g.createLinearGradient(0, y, 0, y + 280);
+    depth.addColorStop(0, '#080d2030');
+    depth.addColorStop(1, '#080d20ed');
+    g.fillStyle = depth;
+    g.fillRect(x, y, w, h);
+    fillTile(g, pt, x, y - 4, w, pt.height / 1.25);
+    return;
+  }
   const q = g.createLinearGradient(0, y, 0, y + Math.min(h, 260)); q.addColorStop(0, C[0]); q.addColorStop(1, C[1]); g.fillStyle = q; g.fillRect(x, y, w, h);
   g.strokeStyle = 'rgba(8,20,22,.45)'; g.lineWidth = 2; g.beginPath();
   for (let r = 0, yy = y + 26; yy < y + Math.min(h, 420); yy += 30, r++) { g.moveTo(x, yy); g.lineTo(x + w, yy); for (let xx = x + (r % 2 ? 34 : 66); xx < x + w; xx += 68) { g.moveTo(xx, yy); g.lineTo(xx, Math.min(yy + 30, y + h)); } } g.stroke();
