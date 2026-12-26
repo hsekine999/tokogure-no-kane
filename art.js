@@ -136,10 +136,10 @@ const ENEMY = { ready: [0, 1, 2, 3], walk: [0, 1, 2, 3], wind: [4, 5], slash: [6
 const SPRITES = {
   isel: { src: 'assets/sprites/isel.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, stride: 120,
     reach: { thrust: 120, rise: 104, slash: 108 },
-    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [12], ready: [16, 17, 18, 19],
+    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [33, 34], ready: [16, 17, 18, 19],
       wind: [13], 'wind:thrust': [13], thrust: [14, 14, 15], 'wind:rise': [20], rise: [21, 22], 'wind:slash': [23, 24], slash: [25],
       guard: [26], hurt: [27], down: [28], jump: [29], fall: [30], win: [31, 32] } },
-  // 以下は素材の到着待ち。画像を置けばそのまま使われ、ない間は従来の絵で描く
+  // 画像が読み込めない場合は従来の絵で描く
   gald: { src: 'assets/sprites/gald.png', w: 176, h: 128, cols: 4, ox: 64, oy: 112, tall: 64,
     anim: { ...PARTY, 'wind:slash': [22, 23], slash: [24, 25], 'wind:rise': [26, 27], rise: [28, 29], thrust: [30, 31] } },
   nephi: { src: 'assets/sprites/nephi.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64,
