@@ -1,13 +1,13 @@
 // 本体: 進行、探索、戦闘、入力。
 'use strict';
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SAVE = 'tokogure-save-v1', KEYS = ['Z', 'X', 'C', 'V'];
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SAVE = 'tokogure-save-v1', PIXEL = 'tokogure-pixel', KEYS = ['Z', 'X', 'C', 'V'];
 let VW = 960, VH = 540, CW = 960, S = 1, T = 0, shake = 0, stop = 0, flash = 0, flashC = '#fff';
 let G = { mode: 'title', scene: null, wipe: 0 }, B = null, save = null, F = null;
 const K = {}; let parts = [], nums = [], fx = [], waits = [];
 const se = n => Snd.play(n);
 
-function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; CW = r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
+function size() { const r = $('stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, pixel ? 3 : 2); VW = Math.max(720, 540 * r.width / r.height); VH = VW * r.height / r.width; CW = r.width; cv.width = r.width * d; cv.height = r.height * d; S = cv.width / VW; }
 new ResizeObserver(size).observe($('stage')); size();
 
 // ゲーム内時間で待つ小道具
@@ -40,7 +40,12 @@ async function say(lines) {
 $('talk').onclick = () => talk && talk(false); $('skip').onclick = e => { e.stopPropagation(); talk && talk(true); };
 function menu(html, opts, cls = '') { return new Promise(r => { const m = $('menu'); m.className = cls; m.innerHTML = html + '<div class="opts"></div>'; m.hidden = false; release(); opts.forEach((o, i) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { Snd.init(); m.hidden = true; m.innerHTML = ''; b.blur(); r(i); }; m.lastChild.append(b); }); m.querySelector('.opts button').focus({ preventScroll: true }); }); }
 const HELP = `<h2>操作</h2><dl><dt>移動とジャンプ</dt><dd>← → / Space（スマホは画面のボタン）</dd><dt>鐘を鳴らす</dt><dd>X。近くの吊り鐘に響くと光の足場が現れる。敵は動きが止まり、触れれば先制攻撃。</dd><dt>攻撃</dt><dd>Z X C V が仲間4人に対応。カードを押してもよい。押す順番とタイミングで連携がつながる。</dd><dt>共鳴</dt><dd>攻撃を途切れず当てると増え、100で金色のカードを押すと決め技。決め技から決め技へもつながる。</dd><dt>ガード</dt><dd>敵の輪が縮みきる瞬間に、狙われた仲間のボタン。ぴったりなら「見切り」で無傷。</dd><dt>対象と薬</dt><dd>← → か敵をタップで対象変更。B で薬、Enter でターン終了。</dd></dl>`;
-let paused = false; async function help() { if (paused || !$('menu').hidden) return; paused = true; await menu(HELP, ['閉じる']); paused = false; }
+async function setPixel(on) {
+  if (on) try { await loadSprites(); } catch { on = false; toast('ドット絵を読み込めませんでした'); }
+  pixel = on; size(); try { localStorage.setItem(PIXEL, on ? '1' : ''); } catch {}
+}
+async function helpMenu(back) { while (await menu(HELP, [back, `ドット絵（試作） ${pixel ? 'オン' : 'オフ'}`])) await setPixel(!pixel); }
+let paused = false; async function help() { if (paused || !$('menu').hidden) return; paused = true; await helpMenu('閉じる'); paused = false; }
 
 // ---- 探索 ----
 function enter(s) {
@@ -124,14 +129,15 @@ function press(i) {
   if (b.res >= 100 && canFin(p)) { b.fin = { p, q: 1 }; return; }
   if (p.ap <= 0) return; if (p.busy) { p.buf = 1; return; } attack(b, p);
 }
+const reach = (id, pose) => spriteOf(id)?.reach[pose] ?? 56;
 async function attack(b, p) {
   p.busy = 1; p.acted = 1;
   do {
     p.buf = 0; const m = MOVES[p.id][p.n++]; p.ap--; let e = target(); if (!e) break;
-    if (!m.cast) { const tx = e.x + (e.f.big ? 92 : 56) + b.pcs.indexOf(p) * 7; if (Math.abs(p.x - tx) > 12) { p.pose = 'run'; await tween(p, { x: tx }, p.id === 'gald' ? .24 : .15); } } else tween(p, { x: p.hx - 30 }, .15);
+    if (!m.cast) { const tx = e.x + (e.f.big ? 36 : 0) + reach(p.id, m.pose) + b.pcs.indexOf(p) * 7; if (Math.abs(p.x - tx) > 12) { p.pose = 'run'; await tween(p, { x: tx }, p.id === 'gald' ? .24 : .15); } } else tween(p, { x: p.hx - 30 }, .15);
     p.pose = m.cast ? 'ready' : 'wind'; await wait(m.wind); p.pose = m.pose; se(m.cast ? 'magic' : 'swing');
     if (m.hop) p.y = Math.max(m.hop, e.f.big ? 0 : e.y * .8);
-    if (!m.cast) fx.push({ k: 'arc', x: p.x - 34, y: p.y + 48, z: p.z, up: m.up > 0, l: .2, m: .2, c: p.id === 'nephi' ? '#ffe48a' : p.id === 'gald' ? '#ffb7a0' : '#d8fff4', r: p.id === 'gald' ? 84 : 62 });
+    if (!m.cast) fx.push({ k: 'arc', x: p.x - reach(p.id, m.pose) + 22, y: p.y + 48, z: p.z, up: m.up > 0, l: .2, m: .2, c: p.id === 'nephi' ? '#ffe48a' : p.id === 'gald' ? '#ffb7a0' : '#d8fff4', r: p.id === 'gald' ? 84 : 62 });
     for (let i = 0; i < m.hits; i++) { e = target(); if (!e) break; if (m.cast) fx.push({ k: m.name === '星屑' ? 'star' : 'circ', e, l: .3, m: .3, c: '#9fd8ff' }); strike(b, p, e, m); await wait(m.gap); }
     await wait(.09); if (p.y) await tween(p, { y: 0 }, .1);
   } while (p.buf && p.ap > 0 && target());
@@ -210,7 +216,7 @@ function drawField(dt) {
   for (const e of MAP.events) if (e.id !== 'boss' && !save.events.includes(e.id) && vis(e.x, 0)) { const y = e.x > 3560 ? -420 : 0; glow(g, e.x + 70, y - 60 + Math.sin(T * 2) * 8, 70, '#8fe3d6', .8); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(e.x + 70, y - 60 + Math.sin(T * 2) * 8, 7, 0, TAU); g.fill(); }
   for (const e of f.foes) if (vis(e.x, 0)) { shadow(e.x, e.y + 2, 24); g.save(); g.translate(e.x + (e.stun > 0 ? Math.sin(T * 50) * 1.5 : 0), e.y - (e.k === 'crow' ? 34 : 0)); g.scale(e.face * .85, .85); foeDraw(e.k || 'wraith', e.stun > 0 ? 1 : e.t, e.cur, 0); g.restore(); if (e.stun > 0) { g.strokeStyle = '#9fd8ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.x, e.y - 90, 20, 6, 0, T * 6, T * 6 + 4.6); g.stroke(); } }
   if (f.ghost) { g.save(); g.translate(f.x + 74, f.y); g.scale(-.8, .8); g.globalAlpha = .88; fig(g, CH[f.ghost], POSE.idle, T); g.restore(); glow(g, f.x + 74, f.y - 40, 90, '#8fe3d6', .35); }
-  if (f.gnd) shadow(f.x, f.y + 2, 20); if (f.inv <= 0 || Math.sin(T * 40) > -.4) { g.save(); g.translate(f.x, f.y + 1); g.scale(f.face * .8, .8); fig(g, CH.isel, f.cur, T, Math.abs(f.vx) / 290); g.restore(); }
+  if (f.gnd) shadow(f.x, f.y + 2, 20); if (f.inv <= 0 || Math.sin(T * 40) > -.4) { g.save(); g.translate(f.x, f.y + 1); g.scale(f.face * .8, .8); const s = spriteOf('isel'), v = Math.abs(f.vx), pose = !f.gnd ? (f.vy < 0 ? 'jump' : 'fall') : f.cast > 0 ? 'bell' : v > 40 ? 'run' : 'idle'; actor(g, 'isel', pose, f.cur, T, v / 290, pose === 'bell' ? 1 - f.cast / .3 : pose === 'run' && s ? f.ph / .042 / s.stride % 1 : undefined); g.restore(); }
   if (f.ring) { const a = 1 - f.ring.r / 215; g.strokeStyle = `rgba(255,232,180,${a})`; g.lineWidth = 6 * a + 1; for (const q of [1, .82, .6]) { g.beginPath(); g.arc(f.ring.x, f.ring.y, f.ring.r * q, 0, TAU); g.stroke(); } }
   drawParts(); g.restore();
   for (let i = 0; i < 26; i++) { const x = ((i * 137 + T * (12 + i % 5 * 5) - cx * (.5 + i % 3 * .3)) % (VW + 40) + VW + 40) % (VW + 40) - 20, y = (i * 71 + Math.sin(T * .7 + i) * 24 + VH - cy * .3 % VH) % VH; g.fillStyle = `rgba(255,214,160,${.25 + .3 * Math.abs(Math.sin(T + i))})`; g.beginPath(); g.arc(x, y, 1.2 + i % 3 * .7, 0, TAU); g.fill(); }
@@ -229,7 +235,7 @@ function drawBattle() {
   g.save(); g.translate(VW / 2, gy); g.scale(z, z); g.save(); g.scale(-1, 1); if (fin && !b.fin.cut) finBack(b);
   const L = [...b.pcs.map(p => ({ z: p.z, p })), ...b.foes.map(e => ({ z: e.z, e }))].sort((a, c) => a.z - c.z);
   for (const { p, e } of L) {
-    if (p) { shadow(p.x, p.z, 26); g.save(); g.translate(p.x, p.z - p.y); g.scale(-1.12, 1.12); fig(g, p.c, p.cur, T + p.z, p.pose === 'run' ? 1 : 0); g.restore(); if (p.flash > 0) glow(g, p.x, p.z - p.y - 50, 70, '#ffb7a0', .8); }
+    if (p) { shadow(p.x, p.z, 26); g.save(); g.translate(p.x, p.z - p.y); g.scale(-1.12, 1.12); actor(g, p.id, p.hp <= 0 ? 'down' : p.pose, p.cur, T + p.z, p.pose === 'run' ? 1 : 0); g.restore(); if (p.flash > 0) glow(g, p.x, p.z - p.y - 50, 70, '#ffb7a0', .8); }
     else { const a = e.dead ? clamp(1 - (T - e.dead) / .7, 0, 1) : 1; if (!a) continue; g.globalAlpha = a; shadow(e.x, e.z, e.f.big ? 84 : 28); g.save(); g.translate(e.x + rnd(e.shk || 0, -(e.shk || 0)), e.z - e.y - (e.dead ? (1 - a) * 30 : 0)); g.scale(e.f.big ? 1.12 : 1.15, e.f.big ? 1.12 : 1.15); if (!e.f.big && e.pose === 'hurt') g.rotate(-.2); foeDraw(e.id, e.t, e.cur, e.k); g.restore(); if (e.flash > 0) glow(g, e.x, e.z - e.y - (e.f.big ? 110 : 44), e.f.big ? 150 : 80, '#ffffff', .8); g.globalAlpha = 1; }
   }
   for (const f of fx) { const a = f.l / f.m; if (f.k === 'arc') { g.save(); g.translate(f.x, f.z - f.y); g.globalAlpha = a; const s = f.up ? .5 : 3.6, k = 1 - a; g.beginPath(); g.arc(0, 0, f.r, s + 1 + k, s + 3.1 + k); g.arc(-10, f.up ? 6 : -6, f.r * .8, s + 3.1 + k, s + 1 + k, true); g.fillStyle = f.c; g.fill(); g.restore(); } else { const x = f.e.x, y = f.e.z - f.e.y - (f.e.f.big ? 110 : 40); if (f.k === 'star') { g.strokeStyle = f.c; g.lineWidth = 7 * a; g.beginPath(); g.moveTo(x + 150 * (1 - a) + 30, y - 260); g.lineTo(x, y); g.stroke(); glow(g, x, y, 80, f.c, a); } else { g.strokeStyle = f.c; g.lineWidth = 3; g.globalAlpha = a; g.beginPath(); g.ellipse(x, y + 44, 74, 20, 0, 0, TAU); g.ellipse(x, y + 44, 54, 14, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; glow(g, x, y + 20, 100, f.c, a * .8); } } }
@@ -256,10 +262,10 @@ function finFront({ fin: { p, f, t1 } }) {
 }
 function drawTitle() {
   backdrop(g, VW, VH, 900 + T * 14, 0, T); const x = VW * (VW > 800 ? .74 : .66), y = VH > VW ? VH * .62 : VH * .93, s = VH > VW ? 2.6 : VH / 240; path(g, [[x - VW * .34, y + 60], [x - VW * .3, y + 4], [x - VW * .1, y - 8, x + 30, y], [VW, y + 10, VW + 20, y - 10], [VW + 20, y + 400], [x - VW * .4, y + 400]], '#122529', null); if (VH > VW) { g.fillStyle = '#122529'; g.fillRect(0, y + 40, VW, VH); }
-  g.save(); g.translate(x, y); g.scale(-s, s); fig(g, CH.isel, [-.04, 0, .16, -.1, -.18, -.1, 1.5, .5, -.35, .3, 3.05], T, .55 + Math.sin(T) * .1); g.restore();
+  g.save(); g.translate(x, y); g.scale(-s, s); actor(g, 'isel', 'idle', [-.04, 0, .16, -.1, -.18, -.1, 1.5, .5, -.35, .3, 3.05], T, .55 + Math.sin(T) * .1); g.restore();
   for (let i = 0; i < 30; i++) glow(g, (i * 91 + T * 20) % VW, VH - (i * 57 + T * 26) % VH, 5 + i % 4 * 2, '#ffd58a', .4 + .4 * Math.sin(T * 2 + i));
 }
-function drawEnd(k) { const gy = VH * .62, dawn = k === 'dawn'; backdrop(g, VW, VH, 5200, -100, T, dawn ? 1 : 0); stone(g, -20, gy, VW + 40, 600); bellShape(g, VW / 2, gy - 360, 4.5, dawn && T - G.end < 6, T); save.party.forEach((id, i) => { const a = dawn ? clamp(1.1 - (T - G.end - 10 - i * 5) / 9, i ? .12 : .4, 1) : 1, x = VW / 2 + [0, 100, -100, 185][i]; g.save(); g.globalAlpha = a; g.translate(x, gy + 4); g.scale((i % 2 ? -1 : 1) * 1.35, 1.35); fig(g, CH[id], POSE.idle, T + i, .2); g.restore(); if (dawn) for (let j = 0; j < 5; j++) glow(g, x + Math.sin(T + j * 2) * 30, gy - (T * 40 + j * 47) % 220, 8, '#fff0c0', 1 - a + .1); }); }
+function drawEnd(k) { const gy = VH * .62, dawn = k === 'dawn'; backdrop(g, VW, VH, 5200, -100, T, dawn ? 1 : 0); stone(g, -20, gy, VW + 40, 600); bellShape(g, VW / 2, gy - 360, 4.5, dawn && T - G.end < 6, T); save.party.forEach((id, i) => { const a = dawn ? clamp(1.1 - (T - G.end - 10 - i * 5) / 9, i ? .12 : .4, 1) : 1, x = VW / 2 + [0, 100, -100, 185][i]; g.save(); g.globalAlpha = a; g.translate(x, gy + 4); g.scale((i % 2 ? -1 : 1) * 1.35, 1.35); actor(g, id, 'idle', POSE.idle, T + i, .2); g.restore(); if (dawn) for (let j = 0; j < 5; j++) glow(g, x + Math.sin(T + j * 2) * 30, gy - (T * 40 + j * 47) % 220, 8, '#fff0c0', 1 - a + .1); }); }
 
 let last = performance.now();
 function frame(now) {
@@ -298,10 +304,11 @@ let pb = {}; function pad() { const p = navigator.getGamepads?.()[0]; if (!p) re
 
 async function title() {
   G = { mode: 'title', scene: null, wipe: 1 }; B = null; Snd.song('field'); const s = load(), c = await menu('<h1>常暮れの鐘</h1><p>太陽が沈みきらない世界で、死者の魂と朝を取り戻す。</p>', s ? ['続きから', 'はじめから', '操作'] : ['はじめる', '操作'], 'title');
-  if (c === (s ? 2 : 1)) { await menu(HELP, ['戻る']); return title(); } if (s && c === 0) return enter(s);
+  if (c === (s ? 2 : 1)) { await helpMenu('戻る'); return title(); } if (s && c === 0) return enter(s);
   enter(fresh()); healAll(); store(); await say(STORY.intro); toast(touch ? '◀ ▶ で移動、「跳ぶ」でジャンプ' : '← → で移動、Space でジャンプ', 5000);
 }
 // ページ更新時も途中から再開する
 const hot = window.claude?.hot; hot?.snapshot(() => save && F && G.mode !== 'title' ? { s: { ...save, x: F.safe.x, y: F.safe.y } } : {});
+try { if (localStorage.getItem(PIXEL)) setPixel(true); } catch {}
 const boot = d => { requestAnimationFrame(frame); if (d?.s) { enter({ ...fresh(), ...d.s }); healAll(); hud(); } else title(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
