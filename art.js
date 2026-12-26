@@ -129,13 +129,14 @@ function fig(g, c, p, t, wind = 0) {
 
 // ---- ドット絵（試作） ----
 // 1コマ w×h、足元の基準点 (ox, oy)、頭から足まで tall ドット。anim は姿勢名ごとのコマ番号。
-// 「代用」の姿勢は専用のコマがまだない。素材が届いたら番号を差し替える。
+// 技の溜めは 'wind:技の姿勢名'。当たりは技の姿勢に入った瞬間に出るので、溜めの最後までに振りかぶりを終える。
 // reach は技を出すときに敵から離れる距離（槍の長さに合わせる）。stride は探索で走り1周に進む距離。
 const SPRITES = {
   isel: { src: 'assets/sprites/isel.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, stride: 120,
-    reach: { thrust: 120, rise: 76, slash: 92 },
-    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], wind: [13], thrust: [14],
-      ready: [15], cast: [12], rise: [11], slash: [15], guard: [13], hurt: [13], jump: [6], fall: [5], win: [10] } }, // ready以降は代用。down は専用のコマが届くまで従来の絵で描く
+    reach: { thrust: 120, rise: 104, slash: 108 },
+    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], cast: [12], ready: [16, 17, 18, 19],
+      wind: [13], 'wind:thrust': [13], thrust: [14, 14, 15], 'wind:rise': [20], rise: [21, 22], 'wind:slash': [23, 24], slash: [25],
+      guard: [26], hurt: [27], down: [28], jump: [29], fall: [30], win: [31, 32] } },
 };
 let pixel = false;
 function loadSprites() { return Promise.all(Object.values(SPRITES).map(s => { if (!s.img) { s.img = new Image(); s.img.src = s.src; } return s.img.decode().catch(e => { s.img = null; throw e; }); })); }
