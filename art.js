@@ -150,6 +150,10 @@ const SPRITES = {
   wraith: { src: 'assets/sprites/wraith.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, reach: { slash: 82 }, anim: ENEMY },
   crow: { src: 'assets/sprites/crow.png', w: 96, h: 96, cols: 4, ox: 48, oy: 72, tall: 64, reach: { slash: 70 }, anim: ENEMY, fps: { ready: 9, walk: 9 } },
   priest: { src: 'assets/sprites/priest.png', w: 224, h: 208, cols: 4, ox: 112, oy: 192, tall: 64, anim: ENEMY },
+  // 星見の塔の敵。画像が届くまでは従来の絵で描く
+  lamp: { src: 'assets/sprites/lamp.png', w: 96, h: 96, cols: 4, ox: 48, oy: 80, tall: 64, anim: ENEMY },
+  scribe: { src: 'assets/sprites/scribe.png', w: 128, h: 96, cols: 4, ox: 48, oy: 88, tall: 64, anim: ENEMY },
+  owl: { src: 'assets/sprites/owl.png', w: 256, h: 208, cols: 4, ox: 128, oy: 192, tall: 64, anim: ENEMY },
 };
 let pixel = false;
 // 1枚でも読めれば使う。読めなかったものは従来の絵で描く
@@ -221,8 +225,62 @@ function priest(g, t, k = 0, pose, step) {
 }
 function candle(g, x, y, t) { path(g, [[x - 4, y], [x - 4, y + 18], [x + 4, y + 18], [x + 4, y]], '#efe4c8', OUT, 1.5); glow(g, x, y - 6, 20 + Math.sin(t * 9) * 2, '#ffb56b'); g.fillStyle = '#fff2d2'; g.beginPath(); g.ellipse(x, y - 6, 2.4, 5, 0, 0, TAU); g.fill(); }
 
+// 燈喰い: 口のある吊り灯籠
+function lamp(g, t, k = 0) {
+  const s = Math.sin(t * 2.4) * 4, o = 3 + Math.max(0, k) * 9;
+  g.save(); g.translate(0, -30 + Math.sin(t * 3) * 4); g.rotate(s * .02); glow(g, 0, 0, 60, '#8fd0ff', .7);
+  path(g, [[-5, -30], [0, -40, 5, -30]], null, '#c8a75a', 3); path(g, [[-20, -20], [0, -34], [20, -20]], '#3a4668'); path(g, [[-17, -20], [-22, 0, -14, 18], [14, 18], [22, 0, 17, -20]], '#6fa6cf'); path(g, [[-17, -20], [-22, 0, -14, 18], [-5, 18], [-10, 0, -7, -20]], '#48739c', null);
+  path(g, [[-10, 6 - o], [4, 2 - o, 17, 6 - o], [16, 6 + o], [4, 10 + o, -9, 6 + o]], '#10182c', OUT, 1.5); g.fillStyle = '#f2f6ff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-6 + i * 6, 6 - o); g.lineTo(-3 + i * 6, 11 - o); g.lineTo(i * 6, 6 - o); g.fill(); }
+  g.fillStyle = '#fff3b8'; g.beginPath(); g.arc(-1, -10, 3, 0, TAU); g.arc(10, -10, 3, 0, TAU); g.fill(); path(g, [[-16, 18], [16, 18], [11, 25], [-11, 25]], '#3a4668'); path(g, [[-3, 25], [-6 + s, 38, s, 46], [5 + s, 36, 4, 25]], '#c8a75a', OUT, 1.5); g.restore();
+}
+// 凍てた書記: 本を抱えた氷の亡霊
+function scribe(g, t, k = 0) {
+  const s = Math.sin(t * 2) * 3; g.save(); g.translate(0, -8 + Math.sin(t * 1.7) * 3);
+  path(g, [[-5, -80], [-27, -56, -24 + s, 0], [-14, -5], [-6 + s, 8], [3, -4], [12 + s, 6], [22, -3], [24, -52, 8, -80]], '#50659b'); path(g, [[-5, -80], [-27, -56, -24 + s, 0], [-14, -5], [-12, -50, -2, -78]], '#33426f', null);
+  path(g, [[-4, -72], [-10, -60, 0, -51], [14, -50, 15, -62], [10, -74, -4, -72]], '#dfe9f4', OUT, 1.5); g.fillStyle = '#12203c'; g.fillRect(2, -64, 4, 5); g.fillRect(10, -64, 3, 5);
+  for (const d of [-1, 1]) path(g, [[d * 5, -78], [d * 12, -96], [d * 13, -75]], '#bfe4ff', OUT, 1.3);
+  const h = limb(g, 6, -44, 1.3 + k * .9, 15, .4, 14, 6, '#5f76ad', '#dfe9f4'); path(g, [[h[0] - 4, h[1] - 9], [h[0] + 14, h[1] - 12], [h[0] + 16, h[1] + 6], [h[0] - 2, h[1] + 9]], '#efe6cf', OUT, 1.6); g.strokeStyle = '#7d6a4a'; g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(h[0], h[1] - 5 + i * 4); g.lineTo(h[0] + 11, h[1] - 7 + i * 4); } g.stroke(); glow(g, h[0] + 8, h[1] - 4, 26 + k * 18, '#9fd8ff', .7); g.restore();
+}
+// 星喰いの梟
+function owl(g, t, k = 0) {
+  const f = Math.sin(t * 2) * .12 + Math.max(0, k) * .5; g.save(); g.translate(0, -14 + Math.sin(t * 1.3) * 6); glow(g, 0, -110, 170, '#6a8cff', .4);
+  for (const d of [-1, 1]) { g.save(); g.translate(d * 38, -140); g.rotate(-d * f); path(g, [[0, -10], [d * 70, -40, d * 82, 30], [d * 70, 26], [d * 66, 62], [d * 50, 52], [d * 42, 86], [d * 26, 70], [d * 10, 96], [-d * 8, 30]], '#27325f', OUT, 3); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#ffe9a8' : '#cfe0ff'; g.beginPath(); g.arc(d * (20 + i * 8), 4 + i * 9 % 40, 2.4, 0, TAU); g.fill(); } g.restore(); }
+  path(g, [[-34, -170], [-62, -90, -34, -10], [0, 6, 34, -10], [62, -90, 34, -170]], '#3a4986', OUT, 3); path(g, [[-22, -120], [-34, -70, -18, -16], [0, -6, 18, -16], [34, -70, 22, -120]], '#c9d4ee', OUT, 2); g.strokeStyle = '#7d8cc0'; g.lineWidth = 2.5; for (let r = 0; r < 4; r++) for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(i * 13, -104 + r * 22, 6, 0, Math.PI); g.stroke(); }
+  path(g, [[-40, -168], [-52, -218], [-24, -200], [0, -206, 24, -200], [52, -218], [40, -168], [0, -132, -40, -168]], '#4a5b9e', OUT, 3); for (const d of [-1, 1]) { g.fillStyle = OUT; g.beginPath(); g.arc(d * 18, -176, 17, 0, TAU); g.fill(); g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(d * 18, -176, 14, 0, TAU); g.fill(); g.fillStyle = OUT; g.beginPath(); g.arc(d * 18 + 3, -176, 6, 0, TAU); g.fill(); glow(g, d * 18, -176, 28, '#ffe08a', .5); }
+  path(g, [[-6, -168], [2, -146], [9, -168]], '#e2a83e', OUT, 2); for (const d of [-1, 1]) path(g, [[d * 24, -8], [d * 14, 8], [d * 20, 6], [d * 24, 10], [d * 29, 6], [d * 34, 8]], '#e2a83e', OUT, 2); g.restore();
+}
+
+// ---- 背景と小物と顔の画像 ----
+// 画像を置いたら WORLD に名前を足す。ないものは手続き描画のまま。大きさの約束はIssueの依頼書を参照。
+const WORLD = [];
+const EMO = ['calm', 'smile', 'sad', 'angry', 'shock'], worldImg = {};
+function loadWorld() { for (const n of WORLD) if (!worldImg[n]) { const i = worldImg[n] = new Image(); i.src = 'assets/' + n + '.png'; } }
+const pic = n => { const i = pixel && worldImg[n]; return i && i.complete && i.naturalWidth ? i : null; };
+const themed = n => theme === 'dusk' ? pic(n) : pic(n + '-' + theme) || pic(n);
+// 原点に小物を描く。横に frames コマ並んだ画像の i 番目。基準点 (ox, oy) はドット単位。k は大きさ
+function prop(g, img, frames, i, ox, oy, x, y, k = 1.25) {
+  const m = g.getTransform(), n = Math.max(1, Math.round(Math.abs(m.d) * k)), w = img.width / frames;
+  g.save(); g.imageSmoothingEnabled = false; g.setTransform(n, 0, 0, n, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f)); g.drawImage(img, i * w, 0, w, img.height, -ox, -oy, w, img.height); g.restore();
+}
+// 長方形 (x, y, w, h) を画像の一部 (sx, sw) の繰り返しで埋める
+function fillTile(g, img, x, y, w, h, sx = 0, sw = img.width) {
+  const m = g.getTransform(), n = Math.max(1, Math.round(m.d * 1.25)), X = Math.round(m.a * x + m.e), Y = Math.round(m.d * y + m.f), W = Math.round(m.a * w), H = Math.round(m.d * h), cw = g.canvas.width, ch = g.canvas.height;
+  g.save(); g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(X, Y, W, H); g.clip(); const tw = sw * n, th = img.height * n;
+  for (let yy = Y + Math.max(0, Math.floor(-Y / th)) * th; yy < Math.min(Y + H, ch); yy += th) for (let xx = X + Math.max(0, Math.floor(-X / tw)) * tw; xx < Math.min(X + W, cw); xx += tw) g.drawImage(img, sx, 0, sw, img.height, xx, yy, tw, th); g.restore();
+}
+// 横に繰り返す遠景。画像の下端を base に合わせ、その下は最下段の色で埋める
+function band(g, img, off, base, open) {
+  const m = g.getTransform(), n = Math.max(1, Math.round(m.d * 1.25)), w = img.width * n, h = img.height * n, y = Math.round(m.d * base + m.f) - h, cw = g.canvas.width, ch = g.canvas.height; let x = -Math.round(((off * m.d % w) + w) % w);
+  g.save(); g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0); for (; x < cw; x += w) { g.drawImage(img, x, y, w, h); if (!open && y + h < ch) g.drawImage(img, 0, img.height - 1, img.width, 1, x, y + h, w, ch - y - h); } g.restore();
+}
+function face(g, id, emo) {
+  const img = pic('faces/' + id); if (!img) return false; const c = Math.max(1, img.width / 100), i = Math.max(0, EMO.indexOf(emo)), m = g.getTransform(), n = Math.max(1, Math.round(m.d * 2));
+  g.save(); g.imageSmoothingEnabled = false; g.setTransform(n, 0, 0, n, Math.round(m.e), Math.round(m.f + m.d * 240 - 120 * n)); g.drawImage(img, (i < c ? i : 0) * 100, 0, 100, 120, 0, 0, 100, 120); g.restore(); return true;
+}
+
 // 立ち絵（正面胸像）。横200×縦240の座標系。
 function bust(g, id, emo = 'calm') {
+  if (face(g, id, emo)) return;
   g.save();
   if (id === 'priest') { g.translate(100, 330); g.scale(1.25, 1.25); priest(g, 1.2, 0); g.restore(); return; }
   const c = CH[id], st = c.style, X = 100, old = st === 'old';
@@ -276,9 +334,14 @@ function bust(g, id, emo = 'calm') {
 }
 
 // ---- 背景 ----
-const SKY = ['#17383f', '#4d6163', '#c57c6c', '#f0b98c', '#fbe0b4'];
+let theme = 'dusk';
+const THEME = {
+  dusk: { sky: ['#17383f', '#4d6163', '#c57c6c', '#f0b98c', '#fbe0b4'], sun: '#ff9a6a', disc: '#ffe2b0', cloud: ['rgba(20,48,54,.35)', 'rgba(255,196,150,.3)'], far: '#8f6f69', mid: '#4c5a5a', lit: '#eaa877', haze: 'rgba(214,130,104,.16)', stone: ['#355054', '#122529', '#56706d', '#f0b98c', '#3f6a55'] },
+  dawn: { sky: ['#6fb4c4', '#a9d2cd', '#f2d9b8', '#ffe9bd', '#fff7dc'], sun: '#fff0c0', disc: '#fffbe8', cloud: ['rgba(255,255,255,.35)', 'rgba(255,255,255,.35)'], far: '#b9c9bd', mid: '#7fa096', lit: '#fff3c8', haze: 'rgba(255,240,200,.25)', stone: ['#355054', '#122529', '#56706d', '#f0b98c', '#3f6a55'] },
+  tower: { sky: ['#0d1430', '#1c2a55', '#3f4f8c', '#8b83b8', '#d9b6c4'], sun: '#a9b8ff', disc: '#f1f3ff', cloud: ['rgba(10,18,44,.4)', 'rgba(170,180,230,.2)'], far: '#4b5488', mid: '#2a3462', lit: '#ffe3a0', haze: 'rgba(130,140,210,.14)', stone: ['#46527f', '#161d3c', '#7785b4', '#cfdcff', '#8fb6d8'] },
+};
 function sky(g, W, H, horizon, dawn = 0) {
-  const q = g.createLinearGradient(0, 0, 0, horizon); const S = dawn ? ['#6fb4c4', '#a9d2cd', '#f2d9b8', '#ffe9bd', '#fff7dc'] : SKY; S.forEach((c, i) => q.addColorStop([0, .35, .68, .88, 1][i], c));
+  const q = g.createLinearGradient(0, 0, 0, horizon); THEME[dawn ? 'dawn' : theme].sky.forEach((c, i) => q.addColorStop([0, .35, .68, .88, 1][i], c));
   g.fillStyle = q; g.fillRect(0, 0, W, H);
 }
 const layers = {};
@@ -290,25 +353,33 @@ function gothic(g, x, y, w, h, col, lit) { // 尖塔
   if (lit) { g.fillStyle = lit; for (let i = 0; i < Math.floor(h / 60); i++) { const a = x + w / 2, b = y - h + 18 + i * 52; g.beginPath(); g.moveTo(a - 4, b + 22); g.lineTo(a - 4, b + 7); g.quadraticCurveTo(a, b, a, b - 2); g.quadraticCurveTo(a, b, a + 4, b + 7); g.lineTo(a + 4, b + 22); g.fill(); } }
 }
 function backdrop(g, W, H, cx, cy, t, dawn = 0) {
-  const hz = H * .68 - cy * .12; sky(g, W, H, hz + 40, dawn);
-  const sx = W * .62 - cx * .02, sy = hz - (dawn ? H * .32 : 24); glow(g, sx, sy, 300, dawn ? '#fff0c0' : '#ff9a6a', .75); g.fillStyle = dawn ? '#fffbe8' : '#ffe2b0'; g.beginPath(); g.arc(sx, sy, 74, 0, TAU); g.fill();
-  tile(g, layer('cloud' + dawn, 1500, 300, (q, r) => { for (let i = 0; i < 26; i++) { const x = r() * 1500, y = 20 + r() * 250, w = 90 + r() * 240; q.fillStyle = dawn ? 'rgba(255,255,255,.35)' : y < 130 ? 'rgba(20,48,54,.35)' : 'rgba(255,196,150,.3)'; for (const o of [-1500, 0, 1500]) { q.beginPath(); q.ellipse(x + o, y, w, 5 + r() * 9, 0, 0, TAU); q.fill(); } } }), cx * .04 + t * 4, hz - 300, W);
-  tile(g, layer('far' + dawn, 1700, 900, (q, r) => { const c = dawn ? '#b9c9bd' : '#8f6f69'; for (let i = 0; i < 22; i++) gothic(q, 20 + r() * 1620, 420, 16 + r() * 24, 40 + r() * 150, c); gothic(q, 760, 420, 70, 230, c); gothic(q, 720, 420, 34, 170, c); gothic(q, 836, 420, 34, 170, c); q.fillStyle = c; q.fillRect(0, 400, 1700, 500); }), cx * .12, hz - 370, W);
-  tile(g, layer('mid' + dawn, 1900, 1100, (q, r) => {
-    const c = dawn ? '#7fa096' : '#4c5a5a', l = dawn ? '#fff3c8' : '#eaa877'; for (let i = 0; i < 8; i++) gothic(q, 60 + i * 230 + r() * 90, 420, 34 + r() * 26, 70 + r() * 190, c, l);
+  const hz = H * .68 - cy * (theme === 'tower' ? .06 : .12), name = dawn ? 'dawn' : theme, C = THEME[name]; sky(g, W, H, hz + 40, dawn);
+  if (name === 'tower') for (let i = 0; i < 90; i++) { const x = (i * 173.3 - cx * .015 % W + W * 2) % W, y = i * 71.9 % (hz * .85); g.fillStyle = `rgba(255,250,225,${.35 + .45 * Math.abs(Math.sin(t * .8 + i))})`; g.fillRect(x, y, i % 9 ? 2 : 3.4, i % 9 ? 2 : 3.4); }
+  const sx = W * .62 - cx * .02, sy = hz - (dawn ? H * .32 : 24); glow(g, sx, sy, 300, C.sun, .75); g.fillStyle = C.disc; g.beginPath(); g.arc(sx, sy, 74, 0, TAU); g.fill();
+  const pc = pic(`bg/${name}-cloud`), pf = pic(`bg/${name}-far`), pm = pic(`bg/${name}-mid`);
+  if (pc) band(g, pc, cx * .04 + t * 4, hz - 60, 1); else tile(g, layer('cloud' + name, 1500, 300, (q, r) => { for (let i = 0; i < 26; i++) { const x = r() * 1500, y = 20 + r() * 250, w = 90 + r() * 240; q.fillStyle = C.cloud[y < 130 ? 0 : 1]; for (const o of [-1500, 0, 1500]) { q.beginPath(); q.ellipse(x + o, y, w, 5 + r() * 9, 0, 0, TAU); q.fill(); } } }), cx * .04 + t * 4, hz - 300, W);
+  if (pf) band(g, pf, cx * .12, hz + 60); else tile(g, layer('far' + name, 1700, 900, (q, r) => { const c = C.far; for (let i = 0; i < 22; i++) gothic(q, 20 + r() * 1620, 420, 16 + r() * 24, 40 + r() * 150, c); gothic(q, 760, 420, 70, 230, c); gothic(q, 720, 420, 34, 170, c); gothic(q, 836, 420, 34, 170, c); q.fillStyle = c; q.fillRect(0, 400, 1700, 500); }), cx * .12, hz - 370, W);
+  if (pm) band(g, pm, cx * .3, hz + 170 - cy * .1); else tile(g, layer('mid' + name, 1900, 1100, (q, r) => {
+    const c = C.mid, l = C.lit; for (let i = 0; i < 8; i++) gothic(q, 60 + i * 230 + r() * 90, 420, 34 + r() * 26, 70 + r() * 190, c, l);
     q.fillStyle = c; for (let i = 0; i < 10; i++) { const x = i * 190; q.beginPath(); q.moveTo(x, 1100); q.lineTo(x, 340); q.lineTo(x + 190, 340); q.lineTo(x + 190, 1100); q.lineTo(x + 160, 1100); q.lineTo(x + 160, 440); q.quadraticCurveTo(x + 150, 385, x + 95, 360); q.quadraticCurveTo(x + 40, 385, x + 30, 440); q.lineTo(x + 30, 1100); q.fill(); } q.fillRect(0, 520, 1900, 600);
   }), cx * .3, hz - 330 - cy * .1, W);
-  g.fillStyle = dawn ? 'rgba(255,240,200,.25)' : 'rgba(214,130,104,.16)'; g.fillRect(0, hz - 60, W, H);
+  g.fillStyle = C.haze; g.fillRect(0, hz - 60, W, H);
 }
 function stone(g, x, y, w, h) {
-  const q = g.createLinearGradient(0, y, 0, y + Math.min(h, 260)); q.addColorStop(0, '#355054'); q.addColorStop(1, '#122529'); g.fillStyle = q; g.fillRect(x, y, w, h);
+  const C = THEME[theme].stone, pt = themed('world/ground-top'), pg = themed('world/ground'), th = themed('world/ledge');
+  if (h < 30 && th) { const c = th.width / 3; fillTile(g, th, x, y, w, 40, c, c); prop(g, th, 3, 0, 0, 0, x, y); prop(g, th, 3, 2, c, 0, x + w, y); return; }
+  if (h >= 30 && pt && pg) { fillTile(g, pg, x, y, w, h); fillTile(g, pt, x, y - 4, w, pt.height / 1.25); return; }
+  const q = g.createLinearGradient(0, y, 0, y + Math.min(h, 260)); q.addColorStop(0, C[0]); q.addColorStop(1, C[1]); g.fillStyle = q; g.fillRect(x, y, w, h);
   g.strokeStyle = 'rgba(8,20,22,.45)'; g.lineWidth = 2; g.beginPath();
   for (let r = 0, yy = y + 26; yy < y + Math.min(h, 420); yy += 30, r++) { g.moveTo(x, yy); g.lineTo(x + w, yy); for (let xx = x + (r % 2 ? 34 : 66); xx < x + w; xx += 68) { g.moveTo(xx, yy); g.lineTo(xx, Math.min(yy + 30, y + h)); } } g.stroke();
-  g.fillStyle = '#56706d'; g.fillRect(x - 4, y, w + 8, 12); g.fillStyle = '#f0b98c'; g.fillRect(x - 4, y, w + 8, 3); g.fillStyle = 'rgba(8,20,22,.4)'; g.fillRect(x, y + 12, w, 5);
-  g.fillStyle = '#3f6a55'; for (let i = 0; i < w / 90; i++) { const mx = x + ((i * 137 + x * .7) % w + w) % w * .9; g.beginPath(); g.moveTo(mx, y + 3); g.quadraticCurveTo(mx + 6, y + 26, mx + 12, y + 3); g.quadraticCurveTo(mx + 17, y + 18, mx + 24, y + 3); g.fill(); }
+  g.fillStyle = C[2]; g.fillRect(x - 4, y, w + 8, 12); g.fillStyle = C[3]; g.fillRect(x - 4, y, w + 8, 3); g.fillStyle = 'rgba(8,20,22,.4)'; g.fillRect(x, y + 12, w, 5);
+  g.fillStyle = C[4]; for (let i = 0; i < w / 90; i++) { const mx = x + ((i * 137 + x * .7) % w + w) % w * .9; g.beginPath(); g.moveTo(mx, y + 3); g.quadraticCurveTo(mx + 6, y + 26, mx + 12, y + 3); g.quadraticCurveTo(mx + 17, y + 18, mx + 24, y + 3); g.fill(); }
 }
-function column(g, x, y, h, broken) { g.fillStyle = '#25393d'; g.fillRect(x - 15, y - h, 30, h); g.fillStyle = '#395356'; g.fillRect(x + 4, y - h, 6, h); g.fillStyle = '#e0a07c'; g.fillRect(x + 12, y - h, 3, h); g.fillStyle = '#1a2b2f'; g.fillRect(x - 9, y - h, 4, h); g.fillStyle = '#2f474a'; g.fillRect(x - 23, y - 14, 46, 14); if (broken) { path(g, [[x - 15, y - h + 1], [x - 9, y - h - 14], [x - 1, y - h - 4], [x + 6, y - h - 20], [x + 15, y - h + 1]], '#25393d', null); } else g.fillRect(x - 23, y - h - 14, 46, 14); }
+function column(g, x, y, h, broken) {
+  const p = themed('world/column'); if (p) { const m = g.getTransform(), n = Math.max(1, Math.round(m.d * 1.25)) / m.d; prop(g, p, 4, 2, 20, 31, x, y); g.save(); g.beginPath(); g.rect(x - 40, y - h, 80, h); g.clip(); for (let q = y - 32 * n; q > y - h; q -= 32 * n) prop(g, p, 4, 1, 20, 31, x, q); g.restore(); prop(g, p, 4, broken ? 3 : 0, 20, 31, x, y - h); return; }
+  g.fillStyle = '#25393d'; g.fillRect(x - 15, y - h, 30, h); g.fillStyle = '#395356'; g.fillRect(x + 4, y - h, 6, h); g.fillStyle = '#e0a07c'; g.fillRect(x + 12, y - h, 3, h); g.fillStyle = '#1a2b2f'; g.fillRect(x - 9, y - h, 4, h); g.fillStyle = '#2f474a'; g.fillRect(x - 23, y - 14, 46, 14); if (broken) { path(g, [[x - 15, y - h + 1], [x - 9, y - h - 14], [x - 1, y - h - 4], [x + 6, y - h - 20], [x + 15, y - h + 1]], '#25393d', null); } else g.fillRect(x - 23, y - h - 14, 46, 14); }
 function bellShape(g, x, y, s, lit, t) {
+  const b = pic(s > 2 ? 'world/bell-big' : 'world/bell'); if (b) { if (lit) glow(g, x, y + 20 * s, 70 * s, '#ffd58a'); prop(g, b, 3, lit ? Math.sin(t * 14) > 0 ? 1 : 2 : 0, b.width / 6, 2, x, y, s > 2 ? s / 4.5 : 1.25); return; }
   g.save(); g.translate(x, y); g.rotate(lit ? Math.sin(t * 14) * .25 : Math.sin(t) * .03); g.scale(s, s); if (lit) glow(g, 0, 20, 70, '#ffd58a');
   path(g, [[-7, 0], [-18, 6, -18, 26], [-19, 38, -27, 44], [27, 44], [19, 38, 18, 26], [18, 6, 7, 0]], lit ? '#f2c767' : '#b8863a', OUT, 2.5); path(g, [[-7, 0], [-18, 6, -18, 26], [-19, 38, -27, 44], [-12, 44], [-8, 20, -2, 0]], 'rgba(60,30,10,.35)', null); g.fillStyle = OUT; g.beginPath(); g.arc(0, 47, 5, 0, TAU); g.fill(); g.restore();
 }
@@ -322,7 +393,7 @@ function memory(g, W, H, kind, t) {
   if (kind === 'nephi') { for (let l = 0; l < 2; l++) for (let i = 0; i < 9; i++) { const w = W / 6, x = i * w * .8 - 40 + l * 50, y = gy - 110 + l * 74 + (i * 37) % 50; g.fillStyle = l ? dk : md; g.fillRect(x, y, w, H); g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + w / 2, y - 60); g.lineTo(x + w + 10, y); g.fill(); if ((i + l) % 2) { g.fillStyle = '#f0c070'; g.fillRect(x + w * .3, y + 24, 14, 20); } } g.fillStyle = dk; g.fillRect(0, gy, W, H); g.strokeStyle = 'rgba(200,230,228,.35)'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 120; i++) { const x = (i * 83.7) % (W + 60), y = (i * 131 + t * 900) % H; g.moveTo(x, y); g.lineTo(x - 7, y + 26); } g.stroke(); }
   if (kind === 'ort') { for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,240,${.3 + .5 * Math.abs(Math.sin(t + i))})`; g.fillRect((i * 173.3) % W, (i * 71.9) % (gy * .8), 2.2, 2.2); } g.fillStyle = md; g.beginPath(); g.arc(W * .5, gy, 230, Math.PI, 0); g.fill(); g.fillStyle = P[1]; g.beginPath(); g.moveTo(W * .5 - 20, gy); g.arc(W * .5, gy, 230, 4.55, 5.2); g.fill(); g.strokeStyle = dk; g.lineWidth = 26; g.beginPath(); g.moveTo(W * .5 + 90, gy - 60); g.lineTo(W * .5 + 190, gy - 190); g.stroke(); g.fillStyle = dk; g.fillRect(0, gy, W, H); for (let i = 0; i < 7; i++) { g.fillStyle = ['#8c2f36', '#caa24a', '#476a8c'][i % 3]; g.fillRect(W * .5 - 190 + i % 2 * 6, gy - 10 - i * 11, 70, 9); } for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc((i * 97 + Math.sin(t + i) * 20) % W, (i * 61 + t * 36) % H, 1.6 + i % 3 * .7, 0, TAU); g.fill(); } }
   if (kind === 'isel') { glow(g, W * .5, gy - 120, 380, '#ffd890', .8); g.fillStyle = md; for (let i = 0; i < 8; i++) { const x = i * W / 7 - 40; g.fillRect(x, 0, 34, H); } bellShape(g, W * .5, gy - 330, 4.2, 0, t); g.fillStyle = dk; g.fillRect(0, gy, W, H); }
-  if (kind !== 'isel') { const c = CH[kind], pose = kind === 'gald' ? POSE.guard : kind === 'nephi' ? POSE.down : POSE.cast; g.save(); g.translate(W * .5, gy + 6); g.scale(1.9, 1.9); fig(g, c, pose, t); g.restore(); }
-  else { g.save(); g.translate(W * .5 - 60, gy + 4); g.scale(1.5, 1.5); fig(g, CH.isel, POSE.down, t); g.restore(); g.save(); g.translate(W * .5 + 60, gy + 4); g.scale(-1.5, 1.5); path(g, [[-12, 0], [-14, -70, 0, -98], [16, -70, 14, 0]], '#7d2a33'); path(g, [[-9, -92], [0, -112, 10, -92], [0, -80]], CH.isel.skin); path(g, [[4, -66], [26, -46], [22, -40], [2, -50]], '#93353c'); g.restore(); }
+  if (kind !== 'isel') { const pose = kind === 'gald' ? 'guard' : kind === 'nephi' ? 'down' : 'cast'; g.save(); g.translate(W * .5, gy + 6); g.scale(1.9, 1.9); actor(g, kind, pose, POSE[pose], t); g.restore(); }
+  else { g.save(); g.translate(W * .5 - 60, gy + 4); g.scale(1.5, 1.5); actor(g, 'isel', 'down', POSE.down, t); g.restore(); g.save(); g.translate(W * .5 + 60, gy + 4); g.scale(-1.5, 1.5); path(g, [[-12, 0], [-14, -70, 0, -98], [16, -70, 14, 0]], '#7d2a33'); path(g, [[-9, -92], [0, -112, 10, -92], [0, -80]], CH.isel.skin); path(g, [[4, -66], [26, -46], [22, -40], [2, -50]], '#93353c'); g.restore(); }
   const v = g.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .45, Math.max(W, H) * .75); v.addColorStop(0, 'rgba(10,16,18,0)'); v.addColorStop(1, 'rgba(10,16,18,.85)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
 }
