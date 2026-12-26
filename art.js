@@ -127,6 +127,30 @@ function fig(g, c, p, t, wind = 0) {
   if (c.weapon === 'orb') { const x = fh[0] + 9, y = fh[1] - 9 + Math.sin(t * 3) * 2; glow(g, x, y, 24, '#9fd8ff', .8); g.fillStyle = '#eaf8ff'; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); g.strokeStyle = '#e2b95a'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, 10, 3.4, t * 1.5, 0, TAU); g.stroke(); }
 }
 
+// ---- ドット絵（試作） ----
+// 1コマ w×h、足元の基準点 (ox, oy)、頭から足まで tall ドット。anim は姿勢名ごとのコマ番号。
+// 「代用」の姿勢は専用のコマがまだない。素材が届いたら番号を差し替える。
+// reach は技を出すときに敵から離れる距離（槍の長さに合わせる）。stride は探索で走り1周に進む距離。
+const SPRITES = {
+  isel: { src: 'assets/sprites/isel.png', w: 128, h: 88, cols: 4, ox: 48, oy: 80, tall: 64, stride: 120,
+    reach: { thrust: 120, rise: 76, slash: 92 },
+    anim: { idle: [0, 1, 2, 3], run: [4, 5, 6, 7, 8, 9], bell: [10, 11, 12], wind: [13], thrust: [14],
+      ready: [15], cast: [12], rise: [11], slash: [15], guard: [13], hurt: [13], jump: [6], fall: [5], win: [10] } }, // ready以降は代用。down は専用のコマが届くまで従来の絵で描く
+};
+let pixel = false;
+function loadSprites() { return Promise.all(Object.values(SPRITES).map(s => { if (!s.img) { s.img = new Image(); s.img.src = s.src; } return s.img.decode().catch(e => { s.img = null; throw e; }); })); }
+const spriteOf = id => { const s = pixel && SPRITES[id]; return s && s.img && s.img.complete && s.img.naturalWidth ? s : null; };
+// 人物を描く。ドット絵があればそれを、なければ従来の絵を使う。k は 0〜1 の進み具合（省略時は時刻で繰り返す）
+function actor(g, id, pose, cur, t, wind = 0, k) {
+  const s = spriteOf(id); if (!s || !s.anim[pose]) return fig(g, CH[id], cur, t, wind);
+  const a = s.anim[pose], i = a[k == null ? Math.floor(t * (pose === 'run' ? 14 : 3)) % a.length : Math.min(a.length - 1, Math.floor(k * a.length))];
+  // ドットの大きさがそろうよう、画面の画素に対して整数倍で描く
+  const m = g.getTransform(), n = Math.max(1, Math.round(Math.abs(m.d) * 100 / s.tall)), dir = m.a < 0 ? -1 : 1;
+  g.save(); g.imageSmoothingEnabled = false;
+  g.setTransform(dir * n, 0, 0, n, Math.round(m.e), Math.round(m.f));
+  g.drawImage(s.img, i % s.cols * s.w, Math.floor(i / s.cols) * s.h, s.w, s.h, -s.ox, -s.oy, s.w, s.h); g.restore();
+}
+
 // 光はあらかじめ描いた円を加算合成する
 const glows = {};
 function glow(g, x, y, r, col, a = 1) {
