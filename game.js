@@ -20,7 +20,9 @@ let toastT; function toast(s, d = 3200) { $('toast').textContent = s; $('toast')
 function hush() { clearTimeout(toastT); $('toast').hidden = true; }
 
 // ---- セーブ ----
-const fresh = () => ({ lv: 1, exp: 0, party: ['isel'], pot: 3, atkB: 1, hpB: 1, hp: {}, foes: [], chests: [], events: [], x: MAP.start, y: 0 });
+const fresh = () => ({ lv: 1, exp: 0, party: ['isel'], pot: 3, atkB: 1, hpB: 1, hp: {}, foes: [], chests: [], events: [], x: STAGES.main.start, y: 0, at: '', sub: {}, star: 0 });
+// 今いるステージの記録。本編だけは従来どおり save の直下に置く
+const rec = () => save.at ? save.sub[save.at] ??= { foes: [], chests: [] } : save;
 const maxHp = id => Math.round(STATS[id].hp * (1 + .13 * (save.lv - 1)) * save.hpB), atk = id => STATS[id].atk * (1 + .13 * (save.lv - 1)) * save.atkB;
 const healAll = () => save.party.forEach(p => save.hp[p] = maxHp(p));
 function store() { save.x = F.safe.x; save.y = F.safe.y; try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} }
@@ -43,22 +45,26 @@ function menu(html, opts, cls = '') { return new Promise(r => { const m = $('men
 const HELP = `<h2>操作</h2><dl><dt>移動とジャンプ</dt><dd>← → / Space（スマホは画面のボタン）</dd><dt>鐘を鳴らす</dt><dd>X。近くの吊り鐘に響くと光の足場が現れる。敵は動きが止まり、触れれば先制攻撃。</dd><dt>攻撃</dt><dd>Z X C V が仲間4人に対応。カードを押してもよい。押す順番とタイミングで連携がつながる。</dd><dt>共鳴</dt><dd>攻撃を途切れず当てると増え、100で金色のカードを押すと決め技。決め技から決め技へもつながる。</dd><dt>ガード</dt><dd>敵の輪が縮みきる瞬間に、狙われた仲間のボタン。ぴったりなら「見切り」で無傷。</dd><dt>対象と薬</dt><dd>← → か敵をタップで対象変更。B で薬、Enter でターン終了。</dd></dl>`;
 async function setPixel(on) {
   if (on) try { await loadSprites(); } catch { toast('ドット絵を読み込めませんでした'); return; }
-  pixel = on; size();
+  pixel = on; if (on) loadWorld(); size();
 }
 async function helpMenu(back) { while (await menu(HELP, [back, `ドット絵 ${pixel ? 'オン' : 'オフ'}`])) { await setPixel(!pixel); try { localStorage.setItem(PIXEL, pixel ? '1' : ''); } catch {} } }
 let paused = false; async function help() { if (paused || !$('menu').hidden) return; paused = true; await helpMenu('閉じる'); paused = false; }
 
 // ---- 探索 ----
 function enter(s) {
-  save = s; B = null; G = { mode: 'field', scene: null, wipe: 1 }; $('bat').hidden = true; parts = []; nums = []; fx = []; waits = [];
+  save = s; if (!STAGES[s.at]) s.at = ''; MAP = STAGES[s.at || 'main']; theme = MAP.theme || 'dusk'; B = null; G = { mode: 'field', scene: null, wipe: 1 }; $('bat').hidden = true; parts = []; nums = []; fx = []; waits = [];
   for (const p of save.party) save.hp[p] ??= maxHp(p);
   F = { x: s.x, y: s.y, vx: 0, vy: 0, face: 1, gnd: true, ph: 0, cur: [...POSE.idle], inv: 1, ring: null, cd: 0, safe: { x: s.x, y: s.y }, cx: s.x - VW * .42, cy: s.y - VH * .64, lit: MAP.bells.map(() => 0),
-    foes: MAP.foes.map((f, i) => ({ ...f, i, hx: f.x, face: -1, stun: 0, t: i * 1.7, cur: [...POSE.idle] })).filter(f => !save.foes.includes(f.i)) };
+    foes: MAP.foes.map((f, i) => ({ ...f, i, hx: f.x, face: -1, stun: 0, t: i * 1.7, cur: [...POSE.idle] })).filter(f => !rec().foes.includes(f.i)) };
   Snd.song('field'); hud();
 }
 function hud() { $('hud').innerHTML = save.party.map(p => `<div><span>${CH[p].name}</span><span class="bar"><i style="width:${save.hp[p] / maxHp(p) * 100}%"></i></span><span>${Math.round(save.hp[p])}</span></div>`).join('') + `<span>レベル ${save.lv}　薬 ${save.pot}</span>`; }
 const plats = () => { const o = MAP.thin.map(p => p); MAP.bells.forEach((b, i) => F.lit[i] > 0 && o.push(...b.to)); return o; };
-function ring() { if (F.cd > 0) return; F.cd = .9; F.ring = { x: F.x, y: F.y - 50, r: 0, hit: new Set() }; F.cast = .3; se('bell'); }
+function ring() { if (F.cd > 0) return; F.cd = .9; F.ring = { x: F.x, y: F.y - 50, r: 0, hit: new Set() }; F.cast = .3; se('bell'); const d = MAP.gate; if (d && F.gnd && Math.abs(F.x - d.x) < 70 && Math.abs(F.y - d.y) < 30) travel(d); }
+async function travel(d) {
+  G.mode = 'talk'; F.vx = 0; release(); const c = await menu(`<h2>${d.name}</h2><p>${d.text}</p>`, ['進む', 'やめる']); if (c) { G.mode = 'field'; return; }
+  await wipe(() => {}); const back = STAGES[d.to || 'main'], from = d.to ? back.start : back.gate.x - 60; enter({ ...save, at: d.to, x: from, y: back.gate.y }); store(); toast(d.name);
+}
 function jump() { if (F.gnd || F.coy > 0) { F.vy = -780; F.gnd = false; F.coy = 0; se('jump'); } else F.buf = .12; }
 function field(dt) {
   const L = (K.left ? -1 : 0) + (K.right ? 1 : 0), f = F; f.vx = lerp(f.vx, L * 290, 1 - Math.exp(-dt * 14)); if (L) f.face = L;
@@ -75,19 +81,24 @@ function field(dt) {
     e.stun -= dt; if (e.stun <= 0) { e.t += dt; const near = Math.abs(f.x - e.x) < 230 && Math.abs(f.y - e.y) < 90; const v = near ? Math.sign(f.x - e.x) * 95 : Math.sin(e.t * .8) * 50; if (Math.abs(v) > 8) e.face = Math.sign(v); e.x = clamp(e.x + v * dt, e.hx - 190, e.hx + 190); blend(e.cur, e.k === 'armor' ? runPose(e.t * 5) : POSE.idle, dt * 10); }
     if (f.inv <= 0 && Math.abs(e.x - f.x) < 38 && f.y > e.y - 75 && f.y - 60 < e.y) { const adv = e.stun > 0 ? 1 : (e.face === f.face && Math.sign(f.x - e.x) === f.face) ? -1 : 0; encounter(e, adv); return; }
   }
-  MAP.chests.forEach((c, i) => { if (!save.chests.includes(i) && Math.abs(c.x - f.x) < 34 && Math.abs(c.y - f.y) < 40) { save.chests.push(i); se('item'); spark(c.x, c.y - 20, 18, '#ffe0a0', 200); if (c.item === 'potion') { save.pot += 2; toast('薬を2つ手に入れた'); } else { save[c.item + 'B'] *= 1.18; if (c.item === 'hp') healAll(); toast(c.text); } hud(); } });
+  MAP.chests.forEach((c, i) => { if (!rec().chests.includes(i) && Math.abs(c.x - f.x) < 34 && Math.abs(c.y - f.y) < 40) { rec().chests.push(i); se('item'); spark(c.x, c.y - 20, 18, '#ffe0a0', 200); if (c.item === 'potion') { save.pot += 2; toast('薬を2つ手に入れた'); } else { save[c.item + 'B'] *= 1.18; if (c.item === 'hp') healAll(); toast(c.text); } hud(); } });
   MAP.saves.forEach(s => { const on = Math.abs(s.x - f.x) < 36 && Math.abs(s.y - f.y) < 30; if (on && s.on !== f) { healAll(); save.pot = Math.max(save.pot, 3); f.safe = { x: s.x, y: s.y }; store(); hud(); se('heal'); spark(s.x, s.y - 50, 26, '#ffe0a0', 180, -100); toast('篝火に休んだ。全員回復し、記録した'); s.on = f; } if (!on && s.on === f && Math.abs(s.x - f.x) > 120) s.on = null; });
-  if (f.gnd) for (const e of MAP.events) if (f.x > e.x && !save.events.includes(e.id)) { f.vx = 0; event(e.id); return; }
+  if (f.gnd) for (const e of MAP.events) if (f.x > e.x && !save.events.includes(e.id) && (!e.near || Math.abs(f.y - e.y) < 30)) { f.vx = 0; event(e.id); return; }
   if (!f.tip && MAP.bells.some((b, i) => !f.lit[i] && Math.abs(b.x - f.x) < 190 && Math.abs(b.y - f.y) < 260)) { f.tip = 1; toast(touch ? '吊り鐘がある。「鐘」で共鳴させよう' : '吊り鐘がある。Xで鐘を鳴らし、共鳴させよう', 4500); }
 }
 const blend = (c, t, k) => { k = clamp(k, 0, 1); for (let i = 0; i < 11; i++) c[i] = lerp(c[i], t[i], k); };
 async function wipe(f) { await new Promise(r => { const iv = setInterval(() => { G.wipe = Math.min(1, G.wipe + .09); if (G.wipe >= 1) { clearInterval(iv); r(); } }, 16); }); f(); }
 async function event(id) {
-  G.mode = 'talk'; release(); if (id === 'boss') return boss();
+  G.mode = 'talk'; release(); if (id === 'boss') return boss(); if (id === 'owl') return owlFight();
   const s = STORY[id]; await wipe(() => G.scene = id); await say(s.mem); await wipe(() => G.scene = null); G.mode = 'talk'; F.ghost = id; await say(s.after); F.ghost = null;
   save.events.push(id); save.party.push(id); save.hp[id] = maxHp(id); se('win'); spark(F.x, F.y - 50, 40, '#ffe0a0', 260, 0); hud(); store(); toast(CH[id].name + ' が仲間になった', 4000); G.mode = 'field';
 }
-async function encounter(e, adv) { G.mode = 'talk'; release(); se('enc'); const win = await wipe(() => {}).then(() => battle(e.g, adv)); if (!win) return over(); save.foes.push(e.i); F.foes = F.foes.filter(q => q !== e); F.inv = 1.6; Snd.song('field'); G.mode = 'field'; G.wipe = 1; hud(); }
+async function owlFight() {
+  const s = STORY.owl; Snd.song(''); healAll(); await say(s.before); await wipe(() => {}); if (!await battle(['owl'], 0, true)) return over();
+  Snd.song('field'); await wipe(() => G.scene = 'ort'); await say(s.mem); await wipe(() => G.scene = null); G.mode = 'talk'; await say(s.after);
+  save.events.push('owl'); save.star = 1; healAll(); F.safe = { x: F.x, y: F.y }; F.inv = 1.6; se('win'); spark(F.x, F.y - 50, 40, '#cfe0ff', 260, 0); hud(); store(); toast('「星図」 毎ターン、共鳴が20たまった状態で始まる', 5500); G.mode = 'field';
+}
+async function encounter(e, adv) { G.mode = 'talk'; release(); se('enc'); const win = await wipe(() => {}).then(() => battle(e.g, adv)); if (!win) return over(); rec().foes.push(e.i); F.foes = F.foes.filter(q => q !== e); F.inv = 1.6; Snd.song('field'); G.mode = 'field'; G.wipe = 1; hud(); }
 async function over() { Snd.song(''); const c = await menu('<h2>灯は途絶えた</h2><p>鐘の余韻だけが、暮れ空に残っている。</p>', ['記録からやり直す', 'タイトルへ']); if (c) title(); else { const s = load() || fresh(); enter(s); healAll(); hud(); } }
 async function boss() {
   Snd.song(''); healAll(); await say(STORY.boss); await wipe(() => {}); const win = await battle(['priest'], 0, true); if (!win) return over();
@@ -110,7 +121,7 @@ async function battle(kinds, adv, isBoss) {
   if (adv < 0) await foeTurn(b);
   while (true) {
     if (b.pcs.every(p => p.hp <= 0)) { b.phase = 'end'; save.party.forEach(q => save.hp[q] = 1); await wait(1); $('bat').hidden = true; G.mode = 'talk'; return false; }
-    b.turn++; b.res = b.turn === 1 && adv > 0 ? 40 : b.carry || 0; b.carry = 0; b.hits = 0; b.timer = 0; b.pass = false; b.first = true;
+    b.turn++; b.res = Math.max(save.star ? 20 : 0, b.turn === 1 && adv > 0 ? 40 : b.carry || 0); b.carry = 0; b.hits = 0; b.timer = 0; b.pass = false; b.first = true;
     b.pcs.forEach(p => { p.n = 0; p.acted = 0; p.buf = 0; p.ct = Math.max(0, p.ct - 1); p.ap = p.hp > 0 ? MOVES[p.id].length : 0; }); b.foes.forEach(e => { e.guard = e.f.guard || 0; e.knock = 0; });
     b.phase = 'player';
     await until(() => !b.pcs.some(p => p.busy) && !b.fin && (alive(b).length === 0 || b.pass || (b.pcs.every(p => p.ap <= 0) && !(b.res >= 100 && b.timer > 0 && b.pcs.some(canFin)))));
@@ -165,15 +176,15 @@ async function finish(b) {
   if (!calm) { flash = .7; flashC = f.col; } shake = 16; await wait(.4); p.pose = 'jump'; await tween(p, { x: p.hx }, .3); p.pose = 'ready'; p.busy = 0; b.fin = null; if (b.res > 0) b.timer = b.tmax = b.res >= 100 ? 4 : 2.6;
 }
 async function foeTurn(b) {
-  b.phase = 'foe'; for (const e of alive(b)) for (let r = 0; r < (e.f.big && e.hp < e.max * .55 ? 3 : e.f.big ? 2 : 1); r++) {
+  b.phase = 'foe'; for (const e of alive(b)) for (let r = 0; r < (e.f.big && e.hp < e.max * .55 ? 3 : e.f.big ? 2 : e.f.times || 1); r++) {
     const up = b.pcs.filter(p => p.hp > 0); if (!up.length) return; await until(() => e.y <= (e.knock ? 0 : e.f.alt) + 1); e.knock = 0;
     const all = e.f.big && (b.turn + r) % 2 === 0, tg = all ? up : [up[Math.floor(rnd(up.length))]], dur = e.f.wind * rnd(1.15, .9) + (all ? .5 : 0); up.forEach(p => p.gt = null);
-    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast('弔鐘　全員を狙っている', 1300); else if (!e.f.big) await0(tween(e, { x: Math.min(...up.map(p => p.hx)) - reach(e.id, 'slash', 62) }, dur * .82));
-    await wait(dur - .06); e.pose = 'slash'; e.kt = -1; se(all ? 'big' : 'swing'); await wait(.06);
+    b.atk = { e, tg, t0: T, dur, all }; e.pose = 'wind'; e.kt = .9; if (all) toast(e.f.all + '　全員を狙っている', 1300); else if (!e.f.big && !e.f.far) await0(tween(e, { x: Math.min(...up.map(p => p.hx)) - reach(e.id, 'slash', 62) }, dur * .82));
+    await wait(dur - .06); e.pose = 'slash'; e.kt = -1; se(all ? 'big' : e.f.far ? 'magic' : 'swing'); if (e.f.far) tg.forEach(p => fx.push({ k: 'star', e: { x: p.x, y: 0, z: p.z, f: {} }, l: .3, m: .3, c: '#9fd8ff' })); await wait(.06);
     for (const p of tg) { const lead = p.gt == null ? 9 : b.atk.t0 + dur - p.gt; let d = e.f.atk * (1 + .1 * (save.lv - 1)) * rnd(1.1, .9) * (all ? .75 : 1);
       if (lead < .13) { d = 0; num(p.x, 120, '見切り', '#8fe3d6', 1.2); b.carry = Math.min(60, (b.carry || 0) + 20); se('parry'); } else if (lead < .38) { d *= .3; num(p.x, 120, 'ガード', '#d6e6e2', .9); se('block'); } else { p.pose = 'hurt'; se('hurt'); shake = 8; if (p.gt != null) num(p.x, 124, '早い！', '#ffb7a0', .8); }
       d = Math.round(d); p.hp = Math.max(0, p.hp - d); if (d) num(p.x, 92, d, '#ff9a80', 1.1); p.flash = .12; bspark(p.x, 50, p.z, 8, d ? '#ff9a80' : '#8fe3d6'); }
-    b.atk = null; await wait(.32); tg.forEach(p => p.pose = p.hp > 0 ? 'ready' : 'down'); e.kt = 0; e.pose = 'ready'; await tween(e, { x: e.hx }, .22);
+    b.atk = null; await wait(.32); tg.forEach(p => p.pose = p.hp > 0 ? 'ready' : 'down'); e.kt = 0; e.pose = 'ready'; if (!e.f.far) await tween(e, { x: e.hx }, .22); else await wait(.15);
   }
   await wait(.2);
 }
@@ -203,24 +214,30 @@ function battleStep(dt) {
 }
 
 // ---- 描画 ----
-const foeDraw = (id, t, cur, k, pose, step) => id === 'priest' ? priest(g, t, k, pose, step) : sprite(g, id, pose, t, step) || (id === 'wraith' ? wraith(g, t, k) : id === 'crow' ? crow(g, t) : fig(g, CH.armor, cur, t));
+const foeDraw = (id, t, cur, k, pose, step) => id === 'priest' ? priest(g, t, k, pose, step) : sprite(g, id, pose, t, step) || (id === 'wraith' ? wraith(g, t, k) : id === 'crow' ? crow(g, t) : id === 'lamp' ? lamp(g, t, k) : id === 'scribe' ? scribe(g, t, k) : id === 'owl' ? owl(g, t, k) : fig(g, CH.armor, cur, t));
 function shadow(x, y, r) { g.fillStyle = 'rgba(6,14,16,.45)'; g.beginPath(); g.ellipse(x, y, r, r * .2, 0, 0, TAU); g.fill(); }
 function drawField(dt) {
   const f = F, tx = clamp(f.x - VW * .42 + f.face * 40, -120, MAP.end + 60 - VW), ty = f.y - VH * (VH > VW ? .56 : .66); f.cx = lerp(f.cx, tx, 1 - Math.exp(-dt * 5)); f.cy = lerp(f.cy, ty, 1 - Math.exp(-dt * 5)); const cx = f.cx, cy = f.cy;
   backdrop(g, VW, VH, cx, cy, T); g.save(); g.translate(-cx, -cy); const vis = (x, w) => x + w > cx - 80 && x < cx + VW + 80;
   for (const [x, h, br, y = 0] of MAP.columns) if (vis(x, 0)) column(g, x, y, h, br);
-  if (vis(6180, 200)) { g.strokeStyle = '#1a2b2f'; g.lineWidth = 16; g.beginPath(); g.moveTo(6030, -420); g.lineTo(6050, -760); g.lineTo(6330, -760); g.lineTo(6350, -420); g.stroke(); bellShape(g, 6190, -750, 4.6, 0, T); }
+  if (!save.at && vis(6180, 200)) { g.strokeStyle = '#1a2b2f'; g.lineWidth = 16; g.beginPath(); g.moveTo(6030, -420); g.lineTo(6050, -760); g.lineTo(6330, -760); g.lineTo(6350, -420); g.stroke(); bellShape(g, 6190, -750, 4.6, 0, T); }
   MAP.bells.forEach((b, i) => { if (!vis(b.x, 0)) return; g.strokeStyle = '#1a2b2f'; g.lineWidth = 4; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x, b.y - 700); g.stroke(); bellShape(g, b.x, b.y, 1, f.lit[i] > 0, T); b.to.forEach(([x, y, w]) => { const l = f.lit[i], a = l > 2 ? 1 : l > 0 ? .4 + .5 * Math.abs(Math.sin(l * 9)) : 0; if (a) { g.globalAlpha = a; glow(g, x + w / 2, y + 6, w * .7, '#ffd58a', .7); g.fillStyle = '#ffe9bd'; g.fillRect(x, y, w, 7); g.fillStyle = '#e2a83e'; g.fillRect(x + 5, y + 7, w - 10, 5); g.globalAlpha = 1; } else { g.strokeStyle = 'rgba(255,225,170,.35)'; g.lineWidth = 2; g.setLineDash([6, 8]); g.strokeRect(x, y, w, 10); g.setLineDash([]); } }); });
-  for (const s of MAP.solid) if (vis(s[0], s[2])) stone(g, ...s); for (const [x, y, w] of MAP.thin) if (vis(x, w)) { stone(g, x, y, w, 24); g.fillStyle = '#122529'; g.beginPath(); g.moveTo(x + 6, y + 24); g.lineTo(x + w * .5, y + 46); g.lineTo(x + w - 6, y + 24); g.fill(); }
-  MAP.saves.forEach(s => { if (!vis(s.x, 0)) return; glow(g, s.x, s.y - 34, 90 + Math.sin(T * 8) * 6, '#ff9a5a', .8); path(g, [[s.x - 20, s.y - 26], [s.x - 12, s.y - 10], [s.x - 5, s.y], [s.x + 5, s.y], [s.x + 12, s.y - 10], [s.x + 20, s.y - 26]], '#4d3a30'); for (let i = -1; i < 2; i++) { const h = 24 + Math.sin(T * 11 + i * 2) * 6 - Math.abs(i) * 8; path(g, [[s.x + i * 8 - 7, s.y - 26], [s.x + i * 8 - 6, s.y - 26 - h * .6, s.x + i * 8 + 1, s.y - 28 - h], [s.x + i * 8 + 8, s.y - 26 - h * .5, s.x + i * 8 + 7, s.y - 26]], i ? '#e8653c' : '#ffd58a', null); } });
-  MAP.chests.forEach((c, i) => { if (!vis(c.x, 0)) return; const o = save.chests.includes(i); if (!o) glow(g, c.x, c.y - 14, 44, '#ffd58a', .5); path(g, [[c.x - 19, c.y], [c.x - 19, c.y - 18], [c.x + 19, c.y - 18], [c.x + 19, c.y]], '#7a4a2f'); path(g, o ? [[c.x - 19, c.y - 18], [c.x - 22, c.y - 34], [c.x + 16, c.y - 34], [c.x + 19, c.y - 18]] : [[c.x - 19, c.y - 18], [c.x - 19, c.y - 31, c.x, c.y - 31], [c.x + 19, c.y - 31, c.x + 19, c.y - 18]], o ? '#3a2318' : '#93603c'); g.fillStyle = '#e2b95a'; g.fillRect(c.x - 4, c.y - 21, 8, 9); });
-  for (const e of MAP.events) if (e.id !== 'boss' && !save.events.includes(e.id) && vis(e.x, 0)) { const y = e.x > 3560 ? -420 : 0; glow(g, e.x + 70, y - 60 + Math.sin(T * 2) * 8, 70, '#8fe3d6', .8); g.fillStyle = '#eafffb'; g.beginPath(); g.arc(e.x + 70, y - 60 + Math.sin(T * 2) * 8, 7, 0, TAU); g.fill(); }
-  for (const e of f.foes) if (vis(e.x, 0)) { shadow(e.x, e.y + 2, 24); g.save(); g.translate(e.x + (e.stun > 0 ? Math.sin(T * 50) * 1.5 : 0), e.y - (e.k === 'crow' ? 34 : 0)); g.scale(e.face * .85, .85); foeDraw(e.k || 'wraith', e.stun > 0 ? 1 : e.t, e.cur, 0, e.stun > 0 ? 'hurt' : 'walk'); g.restore(); if (e.stun > 0) { g.strokeStyle = '#9fd8ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.x, e.y - 90, 20, 6, 0, T * 6, T * 6 + 4.6); g.stroke(); } }
+  for (const s of MAP.solid) if (vis(s[0], s[2])) stone(g, ...s); for (const [x, y, w] of MAP.thin) if (vis(x, w)) { stone(g, x, y, w, 24); if (themed('world/ledge')) continue; g.fillStyle = THEME[theme].stone[1]; g.beginPath(); g.moveTo(x + 6, y + 24); g.lineTo(x + w * .5, y + 46); g.lineTo(x + w - 6, y + 24); g.fill(); }
+  if (MAP.gate && vis(MAP.gate.x, 60)) gate(MAP.gate, Math.abs(f.x - MAP.gate.x) < 70 && Math.abs(f.y - MAP.gate.y) < 30);
+  MAP.saves.forEach(s => { if (!vis(s.x, 0)) return; glow(g, s.x, s.y - 34, 90 + Math.sin(T * 8) * 6, '#ff9a5a', .8); const p = pic('world/brazier'); if (p) return prop(g, p, 4, Math.floor(T * 8) % 4, p.width / 8, p.height - 1, s.x, s.y); path(g, [[s.x - 20, s.y - 26], [s.x - 12, s.y - 10], [s.x - 5, s.y], [s.x + 5, s.y], [s.x + 12, s.y - 10], [s.x + 20, s.y - 26]], '#4d3a30'); for (let i = -1; i < 2; i++) { const h = 24 + Math.sin(T * 11 + i * 2) * 6 - Math.abs(i) * 8; path(g, [[s.x + i * 8 - 7, s.y - 26], [s.x + i * 8 - 6, s.y - 26 - h * .6, s.x + i * 8 + 1, s.y - 28 - h], [s.x + i * 8 + 8, s.y - 26 - h * .5, s.x + i * 8 + 7, s.y - 26]], i ? '#e8653c' : '#ffd58a', null); } });
+  MAP.chests.forEach((c, i) => { if (!vis(c.x, 0)) return; const o = rec().chests.includes(i); if (!o) glow(g, c.x, c.y - 14, 44, '#ffd58a', .5); const p = pic('world/chest'); if (p) return prop(g, p, 2, o ? 1 : 0, p.width / 4, p.height - 1, c.x, c.y); path(g, [[c.x - 19, c.y], [c.x - 19, c.y - 18], [c.x + 19, c.y - 18], [c.x + 19, c.y]], '#7a4a2f'); path(g, o ? [[c.x - 19, c.y - 18], [c.x - 22, c.y - 34], [c.x + 16, c.y - 34], [c.x + 19, c.y - 18]] : [[c.x - 19, c.y - 18], [c.x - 19, c.y - 31, c.x, c.y - 31], [c.x + 19, c.y - 31, c.x + 19, c.y - 18]], o ? '#3a2318' : '#93603c'); g.fillStyle = '#e2b95a'; g.fillRect(c.x - 4, c.y - 21, 8, 9); });
+  for (const e of MAP.events) if (e.id !== 'boss' && e.id !== 'owl' && !save.events.includes(e.id) && vis(e.x, 0)) { const y = e.y; glow(g, e.x + 70, y - 60 + Math.sin(T * 2) * 8, 70, '#8fe3d6', .8); const p = pic('world/soul'); if (p) { prop(g, p, 4, Math.floor(T * 7) % 4, p.width / 8, p.height / 2, e.x + 70, y - 60 + Math.sin(T * 2) * 8); continue; } g.fillStyle = '#eafffb'; g.beginPath(); g.arc(e.x + 70, y - 60 + Math.sin(T * 2) * 8, 7, 0, TAU); g.fill(); }
+  for (const e of f.foes) if (vis(e.x, 0)) { shadow(e.x, e.y + 2, 24); g.save(); g.translate(e.x + (e.stun > 0 ? Math.sin(T * 50) * 1.5 : 0), e.y - (FOE[e.k]?.alt || 0) * .55); g.scale(e.face * .85, .85); foeDraw(e.k || 'wraith', e.stun > 0 ? 1 : e.t, e.cur, 0, e.stun > 0 ? 'hurt' : 'walk'); g.restore(); if (e.stun > 0) { g.strokeStyle = '#9fd8ff'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.x, e.y - 90, 20, 6, 0, T * 6, T * 6 + 4.6); g.stroke(); } }
   if (f.ghost) { g.save(); g.translate(f.x + 74, f.y); g.scale(-.8, .8); g.globalAlpha = .88; actor(g, f.ghost, 'idle', POSE.idle, T); g.restore(); glow(g, f.x + 74, f.y - 40, 90, '#8fe3d6', .35); }
   if (f.gnd) shadow(f.x, f.y + 2, 20); if (f.inv <= 0 || Math.sin(T * 40) > -.4) { g.save(); g.translate(f.x, f.y + 1); g.scale(f.face * .8, .8); const s = spriteOf('isel'), v = Math.abs(f.vx), pose = !f.gnd ? (f.vy < 0 ? 'jump' : 'fall') : f.cast > 0 ? 'bell' : v > 40 ? 'run' : 'idle'; actor(g, 'isel', pose, f.cur, T, v / 290, pose === 'bell' ? 1 - f.cast / .3 : pose === 'run' && s ? f.ph / .042 / s.stride % 1 : undefined); g.restore(); }
   if (f.ring) { const a = 1 - f.ring.r / 215; g.strokeStyle = `rgba(255,232,180,${a})`; g.lineWidth = 6 * a + 1; for (const q of [1, .82, .6]) { g.beginPath(); g.arc(f.ring.x, f.ring.y, f.ring.r * q, 0, TAU); g.stroke(); } }
   drawParts(); g.restore();
   for (let i = 0; i < 26; i++) { const x = ((i * 137 + T * (12 + i % 5 * 5) - cx * (.5 + i % 3 * .3)) % (VW + 40) + VW + 40) % (VW + 40) - 20, y = (i * 71 + Math.sin(T * .7 + i) * 24 + VH - cy * .3 % VH) % VH; g.fillStyle = `rgba(255,214,160,${.25 + .3 * Math.abs(Math.sin(T + i))})`; g.beginPath(); g.arc(x, y, 1.2 + i % 3 * .7, 0, TAU); g.fill(); }
+}
+function gate(d, near) {
+  const c = d.to ? '#9fb4ff' : '#ffd58a'; glow(g, d.x, d.y - 50, near ? 120 : 80, c, near ? .9 : .45); const p = pic('world/gate'); if (p) prop(g, p, 2, near ? 1 : 0, p.width / 4, p.height - 1, d.x, d.y);
+  else { path(g, [[d.x - 38, d.y], [d.x - 38, d.y - 62], [d.x - 38, d.y - 104, d.x, d.y - 112], [d.x + 38, d.y - 104, d.x + 38, d.y - 62], [d.x + 38, d.y]], '#6b7698', OUT, 3); path(g, [[d.x - 27, d.y], [d.x - 27, d.y - 60], [d.x - 27, d.y - 92, d.x, d.y - 98], [d.x + 27, d.y - 92, d.x + 27, d.y - 60], [d.x + 27, d.y]], near ? '#dfe6ff' : '#1b2447', OUT, 2); }
+  if (near) text(touch ? '「鐘」で扉を開く' : 'Xで扉を開く', d.x, d.y - 126, legible(15), '#fff6e4');
 }
 function drawParts() { for (const p of parts) { const a = p.l / p.m; if (p.hit) { g.save(); g.translate(p.wx, -p.wy + p.z); g.rotate(p.a); g.fillStyle = p.c; const r = 46 * (1.3 - a), w = 9 * a; for (let i = 0; i < 2; i++) { g.rotate(1.57); g.beginPath(); g.moveTo(-r, 0); g.lineTo(0, w); g.lineTo(r, 0); g.lineTo(0, -w); g.fill(); } g.restore(); } else glow(g, p.x, p.y, p.r * 1.7 * a + 1, p.c, a * 1.4); } }
 // 戦闘の原点は画面中央。人物と技だけを反転し、文字とゲージは正向きに描く。
@@ -229,8 +246,8 @@ const battleX = x => -x, battleY = () => VH > VW ? VH * .56 : VH * .64, zoom = (
 const legible = (n, z = 1) => Math.max(n, 13 * VW / CW / z);
 function drawBattle() {
   const b = B, gy = battleY(), z = zoom(); backdrop(g, VW, VH, (F?.cx || 0) + 300, b.isBoss ? -420 : 0, T);
-  if (b.isBoss) bellShape(g, VW / 2, gy - 400, 6.5, 0, T); for (const s of [-1, 1]) { column(g, VW / 2 + s * 330, gy - 8, 330); column(g, VW / 2 + s * 455, gy + 4, 400); }
-  const q = g.createLinearGradient(0, gy - 26, 0, VH); q.addColorStop(0, '#7c6a5e'); q.addColorStop(.16, '#3c5355'); q.addColorStop(1, '#10272c'); g.fillStyle = q; g.fillRect(0, gy - 26, VW, VH); g.fillStyle = '#f0b98c'; g.fillRect(0, gy - 26, VW, 2);
+  if (b.isBoss && !save.at) bellShape(g, VW / 2, gy - 400, 6.5, 0, T); if (b.isBoss && save.at) { g.strokeStyle = 'rgba(255,233,168,.5)'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(VW / 2, gy - 210, 190 - i * 34, 190 - i * 34, 0, T * .2 * (i % 2 ? 1 : -1), T * .2 * (i % 2 ? 1 : -1) + 5); g.stroke(); } } for (const s of [-1, 1]) { column(g, VW / 2 + s * 330, gy - 8, 330); column(g, VW / 2 + s * 455, gy + 4, 400); }
+  const q = g.createLinearGradient(0, gy - 26, 0, VH); (save.at ? ['#66719f', '#303c6b', '#10183a'] : ['#7c6a5e', '#3c5355', '#10272c']).forEach((c, i) => q.addColorStop([0, .16, 1][i], c)); g.fillStyle = q; g.fillRect(0, gy - 26, VW, VH); g.fillStyle = THEME[theme].stone[3]; g.fillRect(0, gy - 26, VW, 2);
   g.strokeStyle = 'rgba(10,24,27,.4)'; g.lineWidth = 2; g.beginPath(); for (let i = -9; i < 10; i++) { g.moveTo(VW / 2 + i * 70, gy - 25); g.lineTo(VW / 2 + i * 190, VH); } for (const y of [-12, 12, 50, 104, 180]) { g.moveTo(0, gy + y); g.lineTo(VW, gy + y); } g.stroke();
   const fin = b.fin?.f; if (fin) { g.fillStyle = 'rgba(8,18,21,.62)'; g.fillRect(0, 0, VW, VH); }
   g.save(); g.translate(VW / 2, gy); g.scale(z, z); g.save(); g.scale(-1, 1); if (fin && !b.fin.cut) finBack(b);
@@ -305,7 +322,7 @@ $('bend').onclick = e => { e.currentTarget.blur(); endTurn(); }; $('bpot').oncli
 let pb = {}; function pad() { const p = navigator.getGamepads?.()[0]; if (!p) return; const ax = p.axes[0], st = { left: ax < -.4 || p.buttons[14]?.pressed, right: ax > .4 || p.buttons[15]?.pressed, b0: p.buttons[0]?.pressed, b1: p.buttons[1]?.pressed, b2: p.buttons[2]?.pressed, b3: p.buttons[3]?.pressed, ok: p.buttons[9]?.pressed, pot: p.buttons[5]?.pressed }; for (const k in st) if (!!st[k] !== !!pb[k]) { if (st[k]) { const m = $('menu'); if (!m.hidden) { if (k === 'b0') m.querySelector('.opts button').click(); } else if (G.mode === 'battle' && k[0] === 'b') press([2, 3, 0, 1].indexOf(+k[1])); else if (k === 'pot') potion(); else act({ b0: 'jump', b2: 'bell' }[k] || k); } else K[{ b0: 'jump', b2: 'bell' }[k] || k] = false; } pb = st; }
 
 async function title() {
-  G = { mode: 'title', scene: null, wipe: 1 }; B = null; Snd.song('field'); const s = load(), c = await menu('<h1>常暮れの鐘</h1><p>太陽が沈みきらない世界で、死者の魂と朝を取り戻す。</p>', s ? ['続きから', 'はじめから', '操作'] : ['はじめる', '操作'], 'title');
+  G = { mode: 'title', scene: null, wipe: 1 }; B = null; theme = 'dusk'; MAP = STAGES.main; Snd.song('field'); const s = load(), c = await menu('<h1>常暮れの鐘</h1><p>太陽が沈みきらない世界で、死者の魂と朝を取り戻す。</p>', s ? ['続きから', 'はじめから', '操作'] : ['はじめる', '操作'], 'title');
   if (c === (s ? 2 : 1)) { await helpMenu('戻る'); return title(); } if (s && c === 0) return enter(s);
   enter(fresh()); healAll(); store(); await say(STORY.intro); toast(touch ? '◀ ▶ で移動、「跳ぶ」でジャンプ' : '← → で移動、Space でジャンプ', 5000);
 }
